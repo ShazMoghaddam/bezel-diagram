@@ -1,0 +1,177 @@
+# How https://github.com/ShazMoghaddam/europe-energy-economy fits together.
+# Each arrow has a quote from the code as proof, checked against commit d79afeb.
+
+repo:
+  name: Energy & the Economy
+  link: https://github.com/ShazMoghaddam/europe-energy-economy
+
+direction: vertical
+
+# The order here sets the colours: blue, green, amber, rose, teal, then violet.
+groups:
+  data: Data pipeline
+  challenge: Monthly challenge
+  report: Findings report
+  community: Community
+  checks: Checks
+
+boxes:
+  publishers:
+    name: Energy data publishers
+    kind: outside
+  readers:
+    name: Readers and challengers
+    kind: outside
+
+  weekly:
+    name: Weekly refresh
+    kind: automation
+    group: data
+    path: .github/workflows/refresh.yml
+  fetch:
+    name: Data refresh
+    kind: code
+    group: data
+    path: data/fetch.py
+  datasets:
+    name: Energy datasets
+    kind: data
+    group: data
+    path: data/
+
+  # The starter saves its charts in whichever folder you run it from, so it has no arrow out.
+  starter:
+    name: Challenge starter
+    kind: code
+    group: challenge
+    path: challenges/2027-01-two-shocks/starter.py
+  brief-charts:
+    name: Brief charts
+    kind: code
+    group: challenge
+    path: challenges/2027-01-two-shocks/make_charts.py
+  brief:
+    name: Monthly brief
+    kind: page
+    group: challenge
+    path: challenges/2027-01-two-shocks/
+
+  build:
+    name: Report builder
+    kind: code
+    group: report
+    path: findings/build.py
+  main-readme:
+    name: Main README
+    kind: page
+    group: report
+    path: README.md
+  charts:
+    name: Report charts
+    kind: page
+    group: report
+    path: charts/
+  findings:
+    name: Energy findings
+    kind: page
+    group: report
+    path: findings/README.md
+
+  submissions:
+    name: Community submissions
+    kind: page
+    group: community
+    path: submissions/
+
+  tests:
+    name: Tests
+    kind: check
+    group: checks
+    path: tests/
+
+arrows:
+  - from: publishers
+    to: fetch
+    label: provide data
+    main: true
+    proof:
+      file: data/fetch.py
+      text: 'EUROSTAT = "https://ec.europa.eu/eurostat/api/'
+  - from: weekly
+    to: fetch
+    label: runs weekly
+    proof:
+      file: .github/workflows/refresh.yml
+      text: "run: python data/fetch.py"
+  - from: fetch
+    to: datasets
+    label: writes data
+    main: true
+    proof:
+      file: data/fetch.py
+      text: frame.to_csv(HERE / filename, index=False)
+
+  - from: datasets
+    to: starter
+    label: gives prices
+    proof:
+      file: challenges/2027-01-two-shocks/starter.py
+      text: pd.read_csv(ROOT / "data" / "world_prices.csv")
+  - from: datasets
+    to: brief-charts
+    label: gives prices
+    proof:
+      file: challenges/2027-01-two-shocks/make_charts.py
+      text: pd.read_csv(ROOT / "data" / "world_prices.csv")
+  - from: brief-charts
+    to: brief
+    label: draws with Bezel Charts
+    proof:
+      file: challenges/2027-01-two-shocks/make_charts.py
+      text: save(HERE / "two-shocks.svg")
+
+  - from: datasets
+    to: build
+    label: feeds report
+    main: true
+    proof:
+      file: findings/build.py
+      text: pd.read_csv(DATA / name, **kw)
+  - from: build
+    to: main-readme
+    label: updates findings
+    proof:
+      file: findings/build.py
+      text: README.write_text(text, encoding="utf-8")
+  - from: build
+    to: charts
+    label: draws with Bezel Charts
+    proof:
+      file: findings/build.py
+      text: Charts go into charts/ as SVG files, made with bezel-charts
+  - from: build
+    to: findings
+    label: writes report
+    main: true
+    proof:
+      file: findings/build.py
+      text: REPORT.write_text(report, encoding="utf-8")
+  - from: findings
+    to: tests
+    label: checked by
+    proof:
+      file: tests/test_findings.py
+      text: return (ROOT / "findings" / "README.md").read_text(encoding="utf-8")
+
+  - from: readers
+    to: starter
+    label: run it
+    proof:
+      file: challenges/2027-01-two-shocks/README.md
+      text: python3 challenges/2027-01-two-shocks/starter.py
+  - from: readers
+    to: submissions
+    label: share work
+    proof:
+      file: CONTRIBUTING.md
+      text: "submissions/YYYY-MM/your-github-username/"
