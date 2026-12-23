@@ -21,19 +21,21 @@ export function checkProof(diagram: Diagram, repoFolder: string): Problem[] {
   const root = realpathSync(repoFolder);
   const problems: Problem[] = [];
 
-  for (const [id, box] of Object.entries(diagram.boxes)) {
+  for (const box of Object.values(diagram.boxes)) {
     if (box.path && !findInRepo(root, box.path)) {
-      problems.push({ message: `Box "${id}": ${box.path} isn't in the repo.` });
+      problems.push({ message: `"${box.name}": ${box.path} isn't in the repo.` });
     }
   }
 
+  // Use the names people see in the picture, not the ids from the YAML.
+  const nameOf = (id: string) => diagram.boxes[id]?.name ?? id;
   for (const { from, to, proof } of diagram.arrows) {
-    const arrow = `Arrow from "${from}" to "${to}"`;
+    const arrow = `The arrow from "${nameOf(from)}" to "${nameOf(to)}"`;
     const file = findInRepo(root, proof.file);
     if (!file || !statSync(file).isFile()) {
       problems.push({ message: `${arrow}: ${proof.file} isn't a file in the repo.` });
     } else if (!squash(readFileSync(file, "utf8")).includes(squash(proof.text))) {
-      problems.push({ message: `${arrow}: the quote isn't in ${proof.file} any more. Recheck this arrow.` });
+      problems.push({ message: `${arrow}: the quote isn't in ${proof.file} any more.` });
     }
   }
   return problems;

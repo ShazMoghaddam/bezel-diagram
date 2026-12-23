@@ -8,7 +8,9 @@ import { type Card, buildCard } from "./card.js";
 import { DEPTH, type Rect, type Side, type Words, gapAt, sizeOf, wordsFor } from "./shapes.js";
 import { TEXT, measure } from "./text.js";
 
-/** About as wide as a README on GitHub, so text stays close to full size there. */
+/** Roughly how wide a README is on GitHub. Wider pictures are shrunk to fit. */
+export const README_WIDTH = 850;
+/** A little wider than that is fine, as text only shrinks slightly. */
 export const TARGET_WIDTH = 1000;
 const MARGIN = 30;
 /** Clear space around the card. */
@@ -60,7 +62,11 @@ const spacing: LayoutOptions = {
   "elk.spacing.edgeEdge": "18",
 };
 
-function buildGraph(diagram: Diagram, stacks: Stack[]): ElkNode {
+/** How hard ELK works to untangle the arrows. Comparing options only needs a quick look; the winner gets the full effort. */
+const QUICK = 7;
+const FULL = 60;
+
+function buildGraph(diagram: Diagram, stacks: Stack[], effort: number): ElkNode {
   const node = ([id, box]: [string, Box]): ElkNode => ({ id: `box:${id}`, ...sizeOf(box.kind, wordsFor(box)) });
   const boxes = Object.entries(diagram.boxes);
 
@@ -68,6 +74,8 @@ function buildGraph(diagram: Diagram, stacks: Stack[]): ElkNode {
     id: `arrow:${i}`,
     sources: [`box:${arrow.from}`],
     targets: [`box:${arrow.to}`],
+    // When arrows form a loop, one of them has to run backwards. This makes sure it isn't the main path.
+    layoutOptions: { "elk.layered.priority.direction": arrow.main ? "10" : "0" },
     labels: [
       {
         text: arrow.label,
@@ -95,7 +103,7 @@ function buildGraph(diagram: Diagram, stacks: Stack[]): ElkNode {
       "elk.hierarchyHandling": "INCLUDE_CHILDREN",
       "elk.edgeRouting": "ORTHOGONAL",
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
-      "elk.layered.thoroughness": "60",
+      "elk.layered.thoroughness": String(effort),
       "elk.padding": `[top=${MARGIN},left=${MARGIN},bottom=${MARGIN},right=${MARGIN}]`,
       "elk.randomSeed": "3", // The same file must always give the same picture.
     },
@@ -128,7 +136,7 @@ interface Option {
   cost: number;
 }
 /** How many of the best options to build on at each round, and how many rounds to try. */
-const KEEP = 4;
+const KEEP = 3;
 const ROUNDS = 3;
 
 /** The routes in a result, for judging it. Positions inside groups are moved to match the whole picture. */
@@ -170,11 +178,11 @@ function costOf(result: ElkNode): number {
  * When it's too wide, try putting groups under each other, keep the best few options and build on those.
  */
 async function place(diagram: Diagram): Promise<ElkNode> {
-  const attempt = async (stacks: Stack[]): Promise<Option> => {
-    const result = await elk.layout(buildGraph(diagram, stacks));
+  const attempt = async (stacks: Stack[], effort: number): Promise<Option> => {
+    const result = await elk.layout(buildGraph(diagram, stacks, effort));
     return { stacks, result, cost: costOf(result) };
   };
-  const start = await attempt([]);
+  const start = await attempt([], FULL);
   if (diagram.direction === "horizontal" || (start.result.width ?? 0) <= TARGET_WIDTH) return start.result;
 
   const groups = Object.keys(diagram.groups);
@@ -192,14 +200,15 @@ async function place(diagram: Diagram): Promise<ElkNode> {
           const key = JSON.stringify(wanted);
           if (tried.has(key)) continue;
           tried.add(key);
-          next.push(await attempt(wanted));
+          next.push(await attempt(wanted, QUICK));
         }
       }
     }
     options = next.sort((a, b) => a.cost - b.cost).slice(0, KEEP);
     if (options[0] && options[0].cost < best.cost) best = options[0];
   }
-  return best.result;
+  const final = await attempt(best.stacks, FULL);
+  return (final.cost < best.cost ? final : best).result;
 }
 
 /** Sideways steps smaller than this look like a wobble, so they are smoothed out. */
@@ -219,6 +228,25 @@ export function straighten(points: Point[]): Point[] {
     else start[1] = end[1];
   }
   return result;
+}
+
+/** Which side of a box a point is on. Usually top or bottom, but arrows that loop back can use any side. */
+function sideOf(box: Rect, [x, y]: Point): Side {
+  const distances: [Side, number][] = [
+    ["top", Math.abs(y - box.y)],
+    ["bottom", Math.abs(y - (box.y + box.height))],
+    ["left", Math.abs(x - box.x)],
+    ["right", Math.abs(x - (box.x + box.width))],
+  ];
+  return distances.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+}
+
+/** Moves the end of an arrow from the edge of a box to the edge of the shape inside it, plus or minus a bit. */
+function touch(box: PlacedBox, point: Point, side: Side, extra: number) {
+  const axis = side === "top" || side === "bottom" ? 1 : 0;
+  const along = axis === 1 ? point[0] - box.x : point[1] - box.y;
+  const inwards = gapAt(box.box.kind, side, box, along) + extra;
+  point[axis] += side === "top" || side === "left" ? inwards : -inwards;
 }
 
 const crosses = (points: Point[], { x, y, width, height }: Rect) =>
@@ -323,9 +351,6 @@ export async function layOut(diagram: Diagram): Promise<Layout> {
     }
   }
   const boxById = new Map(boxes.map((box) => [box.id, box]));
-  const [out, into]: [Side, Side] = diagram.direction === "vertical" ? ["bottom", "top"] : ["right", "left"];
-  const axis = diagram.direction === "vertical" ? 1 : 0;
-
   const arrows = (placed.edges ?? [])
     .filter((edge) => edge.id.startsWith("arrow:"))
     .map((edge): PlacedArrow => {
@@ -341,11 +366,10 @@ export async function layOut(diagram: Diagram): Promise<Layout> {
         [section.startPoint, ...(section.bendPoints ?? []), section.endPoint].map(({ x, y }): Point => [x + dx, y + dy]),
       );
 
-      const [start, end] = [points[0] as Point, points.at(-1) as Point];
-      const across = axis === 1 ? 0 : 1;
-      const edgeOf = (box: Rect) => (axis === 1 ? box.x : box.y);
-      start[axis] += (axis === 1 ? DEPTH : 1) - gapAt(from.box.kind, out, from, start[across] - edgeOf(from));
-      end[axis] += gapAt(to.box.kind, into, to, end[across] - edgeOf(to)) - ARROW_GAP;
+      const leaving = sideOf(from, points[0] as Point);
+      touch(from, points[0] as Point, leaving, leaving === "bottom" ? -DEPTH : 0);
+      const arriving = sideOf(to, points.at(-1) as Point);
+      touch(to, points.at(-1) as Point, arriving, -ARROW_GAP - (arriving === "bottom" ? DEPTH : 0));
 
       const label = rect(edge.labels?.[0] ?? {}, dx, dy);
       const [midX, midY] = [label.x + label.width / 2, label.y + label.height / 2];
