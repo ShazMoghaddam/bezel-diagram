@@ -7,6 +7,7 @@ import opentype from "opentype.js";
 
 const FONTS = [
   { id: "name", from: "figtree", weight: 700 },
+  { id: "body", from: "figtree", weight: 500 },
   { id: "small", from: "ibm-plex-mono", weight: 500 },
   { id: "title", from: "ibm-plex-mono", weight: 600 },
 ];

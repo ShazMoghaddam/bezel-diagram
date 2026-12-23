@@ -13,4 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Mistakes in the YAML are explained in plain English, with line numbers.
 - Vertical diagrams stack their groups to stay about as wide as a README. `direction: horizontal` is there for wide pages and slides.
 - `main: true` makes the most important route through the repo bolder.
+- A card in a free corner shows what the repo is, where it lives, when a person last checked the diagram and what each shape means.
+- `draw --readme` puts the picture in a README, with an "About this diagram" section: the diagram in words, and every arrow with a link to its proof.
+- Pictures have alt text and a description for screen readers, written from the YAML.
 - A first example, [europe-energy-economy](examples/europe-energy-economy), checked against the real code.

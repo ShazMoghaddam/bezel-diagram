@@ -26,6 +26,9 @@ export interface Theme {
   mainLine: string;
   shadow: string;
   shadowStrength: number;
+  card: string;
+  cardEdge: string;
+  cardQuiet: string;
   outside: Paint;
   groups: Paint[];
 }
@@ -85,6 +88,9 @@ export const THEMES = {
     mainLine: "#1E2430",
     shadow: "#2A3040",
     shadowStrength: 0.17,
+    card: "#FFFFFF",
+    cardEdge: mix(PAGE, "#1E2430", 0.22),
+    cardQuiet: mix(PAGE, "#1E2430", 0.74),
     outside: lightPaint("#8A8478"),
     groups: GROUP_COLOURS.map(lightPaint),
   },
@@ -95,6 +101,9 @@ export const THEMES = {
     mainLine: "#F5F0E6",
     shadow: "#000000",
     shadowStrength: 0.45,
+    card: mix(DARK_PAGE, "#FFFFFF", 0.08),
+    cardEdge: mix(DARK_PAGE, "#F5F0E6", 0.22),
+    cardQuiet: mix(DARK_PAGE, "#F5F0E6", 0.74),
     outside: darkPaint("#6A655C"),
     groups: DARK_GROUP_COLOURS.map(darkPaint),
   },

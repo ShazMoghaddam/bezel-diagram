@@ -35,6 +35,7 @@ describe("reading the YAML", () => {
     ["an arrow to itself", ["from: user", "from: start"], "to itself"],
     ["a name that's too long", ["name: Start", `name: ${"long ".repeat(10)}`], "32 characters or fewer"],
     ["a link that isn't https", ["https://", "javascript:"], "starting with https://"],
+    ["a date that doesn't exist", ["groups:", "  last-checked: 2026-02-30\ngroups:"], "Use a real date, written like 2026-12-31"],
     ["broken YAML", ["groups:", "groups: ["], "isn't valid YAML"],
   ])("explains %s", (_, [from, to], message) => {
     expect(SMALL).toContain(from);

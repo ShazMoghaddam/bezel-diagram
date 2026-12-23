@@ -1,24 +1,20 @@
 /** Step 4 of 4: turn the layout into an SVG. */
 import { readFileSync } from "node:fs";
+import { drawCard } from "./card.js";
 import { type Layout, type PlacedArrow, type PlacedBox, type Point, layOut } from "./layout.js";
 import type { Diagram } from "./read.js";
+import { NAME_FONT, SMALL_FONT, n, safe } from "./svg.js";
 import { DEPTH, detail, outline } from "./shapes.js";
 import { FONT_FOLDER, TEXT } from "./text.js";
 import { type Paint, THEMES, type Theme, type ThemeName } from "./theme.js";
-
-const NAME_FONT = "Figtree, 'Segoe UI', Helvetica, Arial, sans-serif";
-const SMALL_FONT = "'IBM Plex Mono', Menlo, Consolas, monospace";
-
-/** Text from the YAML is never trusted: anything that could act as markup is made harmless here. */
-const safe = (text: string) =>
-  text.replace(/[&<>"']/g, (letter) => `&#${letter.charCodeAt(0)};`);
-const n = (value: number) => String(Math.round(value * 10) / 10);
+import { summarise } from "./words.js";
 
 /** GitHub doesn't load web fonts for pictures, so the fonts travel inside the SVG. */
 function fontStyles(): string {
   const face = (family: string, weight: number, file: string) =>
     `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${readFileSync(new URL(file, FONT_FOLDER)).toString("base64")}) format('woff2')}`;
   return [
+    face("Figtree", 500, "figtree/figtree-latin-500-normal.woff2"),
     face("Figtree", 700, "figtree/figtree-latin-700-normal.woff2"),
     face("IBM Plex Mono", 500, "ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2"),
     face("IBM Plex Mono", 600, "ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2"),
@@ -110,11 +106,10 @@ export function drawLayout(diagram: Diagram, layout: Layout, themeName: ThemeNam
   // Main arrows go on top, so nothing crosses over the most important route.
   const arrows = [...layout.arrows].sort((a, b) => Number(a.arrow.main) - Number(b.arrow.main)).map((arrow) => drawArrow(arrow, theme));
 
-  const outsideCount = layout.boxes.filter(({ box }) => !box.group).length;
   return `${[
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="diagram-title diagram-description">`,
     `<title id="diagram-title">How ${safe(diagram.repo.name)} fits together</title>`,
-    `<desc id="diagram-description">${layout.boxes.length - outsideCount} parts of the repo in ${layout.groups.length} groups, ${outsideCount} outside it and ${layout.arrows.length} labelled arrows.</desc>`,
+    `<desc id="diagram-description">${safe(summarise(diagram))}</desc>`,
     `<defs><style>${fontStyles()}</style>`,
     `<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="${theme.shadow}" flood-opacity="${theme.shadowStrength}"/></filter>`,
     gradient("outside", theme.outside),
@@ -126,6 +121,7 @@ export function drawLayout(diagram: Diagram, layout: Layout, themeName: ThemeNam
     ...labels,
     ...titles,
     ...boxes,
+    drawCard(layout.card, theme),
     "</svg>",
   ].join("\n")}\n`;
 }

@@ -4,12 +4,15 @@
  */
 import ElkModule, { type ElkExtendedEdge, type ElkNode, type LayoutOptions } from "elkjs/lib/elk.bundled.js";
 import type { Arrow, Box, Diagram } from "./read.js";
+import { type Card, buildCard } from "./card.js";
 import { DEPTH, type Rect, type Side, type Words, gapAt, sizeOf, wordsFor } from "./shapes.js";
 import { TEXT, measure } from "./text.js";
 
 /** About as wide as a README on GitHub, so text stays close to full size there. */
 export const TARGET_WIDTH = 1000;
 const MARGIN = 30;
+/** Clear space around the card. */
+const CARD_GAP = 24;
 const LABEL_HEIGHT = 24;
 const ARROW_GAP = 4;
 
@@ -39,6 +42,7 @@ export interface Layout {
   boxes: PlacedBox[];
   groups: PlacedGroup[];
   arrows: PlacedArrow[];
+  card: Card & Rect;
 }
 
 /** "Everything in the first group goes above everything in the second." */
@@ -239,6 +243,66 @@ function placeTitle(title: string, group: Rect, arrows: PlacedArrow[]): Rect {
   return spot;
 }
 
+/** Moves the whole drawing. */
+function shift(drawing: Omit<Layout, "card">, dx: number, dy: number) {
+  const everything = [
+    ...drawing.boxes,
+    ...drawing.groups,
+    ...drawing.groups.map((group) => group.titleAt),
+    ...drawing.arrows.map((arrow) => arrow.label),
+  ];
+  for (const item of everything) {
+    item.x += dx;
+    item.y += dy;
+  }
+  for (const point of drawing.arrows.flatMap((arrow) => arrow.points)) {
+    point[0] += dx;
+    point[1] += dy;
+  }
+}
+
+/**
+ * Puts the card in a free corner. If there isn't one, the picture grows at whichever corner needs the least
+ * extra height, so the card never covers anything.
+ */
+export function addCard(drawing: Omit<Layout, "card">, card: Card): Layout {
+  const width = Math.max(drawing.width, card.width + MARGIN * 2);
+  shift(drawing, (width - drawing.width) / 2, 0);
+
+  const taken: Rect[] = [
+    ...drawing.boxes,
+    ...drawing.groups,
+    ...drawing.arrows.map((arrow) => arrow.label),
+    ...drawing.arrows.flatMap(({ points }) =>
+      points.slice(1).map((end, i) => {
+        const start = points[i] as Point;
+        const [x, y] = [Math.min(start[0], end[0]), Math.min(start[1], end[1])];
+        return { x, y, width: Math.abs(start[0] - end[0]), height: Math.abs(start[1] - end[1]) };
+      }),
+    ),
+  ];
+  const [left, right] = [MARGIN, width - MARGIN - card.width];
+  const corners = [
+    { x: right, top: true },
+    { x: left, top: true },
+    { x: right, top: false },
+    { x: left, top: false },
+  ].map(({ x, top }) => {
+    const inTheWay = taken.filter((item) => item.x < x + card.width + CARD_GAP && item.x + item.width > x - CARD_GAP);
+    const room = top
+      ? Math.min(drawing.height, ...inTheWay.map((item) => item.y))
+      : drawing.height - Math.max(0, ...inTheWay.map((item) => item.y + item.height));
+    return { x, top, grow: Math.max(0, Math.ceil(MARGIN + card.height + CARD_GAP - room)) };
+  });
+  // The first corner wins a tie, so the card goes top right whenever it can.
+  const best = corners.reduce((a, b) => (b.grow < a.grow ? b : a));
+
+  if (best.top) shift(drawing, 0, best.grow);
+  const height = drawing.height + best.grow;
+  const y = best.top ? MARGIN : height - MARGIN - card.height;
+  return { ...drawing, width, height, card: { ...card, x: best.x, y } };
+}
+
 const rect = ({ x = 0, y = 0, width = 0, height = 0 }: Partial<Rect>, dx = 0, dy = 0): Rect => ({ x: x + dx, y: y + dy, width, height });
 
 export async function layOut(diagram: Diagram): Promise<Layout> {
@@ -296,5 +360,6 @@ export async function layOut(diagram: Diagram): Promise<Layout> {
     return { id, title, index, ...group, titleAt: placeTitle(title, group, arrows) };
   });
 
-  return { width: Math.ceil(placed.width ?? 0), height: Math.ceil(placed.height ?? 0), boxes, groups, arrows };
+  const drawing = { width: Math.ceil(placed.width ?? 0), height: Math.ceil(placed.height ?? 0), boxes, groups, arrows };
+  return addCard(drawing, buildCard(diagram));
 }

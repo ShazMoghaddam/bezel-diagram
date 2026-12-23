@@ -7,6 +7,8 @@ const LINES = 3; // WCAG AA for lines and shapes
 describe.each(Object.entries(THEMES))("%s colours", (_, theme) => {
   it("keeps text on the page readable", () => {
     expect(contrast(theme.text, theme.page)).toBeGreaterThanOrEqual(TEXT);
+    expect(contrast(theme.text, theme.card)).toBeGreaterThanOrEqual(TEXT);
+    expect(contrast(theme.cardQuiet, theme.card)).toBeGreaterThanOrEqual(TEXT);
   });
 
   it.each([...theme.groups, theme.outside].map((paint, i) => [i, paint] as const))("keeps colour %i readable", (_, paint) => {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 export const FONT_FOLDER = new URL("../fonts/", import.meta.url);
 
-export type Font = "name" | "small" | "title";
+export type Font = "name" | "body" | "small" | "title";
 const widths = JSON.parse(readFileSync(new URL("widths.json", FONT_FOLDER), "utf8")) as Record<Font, Record<string, number>>;
 
 export const TEXT = { name: 17, small: 14, title: 14, titleSpacing: 0.8, lineHeight: 22 } as const;
@@ -13,6 +13,25 @@ export function measure(text: string, font: Font, size: number): number {
   let width = 0;
   for (const letter of text) width += widths[font][letter] ?? 1;
   return width * size;
+}
+
+/** Breaks text into lines that fit a width. A single word that's too long gets a line of its own. */
+export function wrap(text: string, font: Font, size: number, width: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/)) {
+    const longer = lines.length > 0 ? `${lines.at(-1)} ${word}` : word;
+    if (lines.length > 0 && measure(longer, font, size) <= width) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+/** Cuts text to fit a width, ending in … when something had to go. */
+export function fit(text: string, font: Font, size: number, width: number): string {
+  if (measure(text, font, size) <= width) return text;
+  let short = text;
+  while (short && measure(`${short}…`, font, size) > width) short = short.slice(0, -1);
+  return `${short.trimEnd()}…`;
 }
 
 /** Splits a name over two lines where that makes it narrowest. Used in circles, where width costs the most. */
