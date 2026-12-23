@@ -1,0 +1,129 @@
+# How Bezel Diagram itself fits together. The Diagram workflow keeps the pictures in docs/ up to date.
+
+repo:
+  name: Bezel Diagram
+  link: https://github.com/ShazMoghaddam/bezel-diagram
+  about: Turns a repo into one clear diagram, with proof from the code behind every arrow.
+  built-with: TypeScript, ELK, GitHub Actions
+  made-by: Shaz Moghaddam
+
+groups:
+  action: The action
+  tool: The tool
+  results: What you get
+
+boxes:
+  pull-request:
+    name: Your pull request
+    kind: outside
+  you:
+    name: You
+    kind: outside
+
+  action:
+    name: Diagram action
+    kind: automation
+    group: action
+    path: action.yml
+  publish:
+    name: Publisher
+    kind: code
+    group: action
+    path: action/publish.sh
+
+  cli:
+    name: Commands
+    kind: code
+    group: tool
+    path: src/cli.ts
+  read:
+    name: YAML reader
+    kind: check
+    group: tool
+    path: src/read.ts
+  proof:
+    name: Proof checker
+    kind: check
+    group: tool
+    path: src/proof.ts
+  layout:
+    name: Layout
+    kind: code
+    group: tool
+    path: src/layout.ts
+  draw:
+    name: Drawing
+    kind: code
+    group: tool
+    path: src/draw.ts
+
+  pictures:
+    name: Light and dark pictures
+    kind: page
+    group: results
+    path: docs/
+
+arrows:
+  - from: pull-request
+    to: action
+    label: starts
+    main: true
+    proof:
+      file: .github/workflows/diagram.yml
+      text: "pull_request:"
+  - from: you
+    to: cli
+    label: run it
+    proof:
+      file: README.md
+      text: node dist/cli.js draw
+  - from: action
+    to: cli
+    label: runs review
+    main: true
+    proof:
+      file: action.yml
+      text: node "$TOOL/dist/cli.js" review "$FILE"
+  - from: cli
+    to: read
+    label: reads the YAML
+    proof:
+      file: src/cli.ts
+      text: return readDiagram(readFileSync(file, "utf8"));
+  - from: cli
+    to: proof
+    label: checks quotes
+    proof:
+      file: src/cli.ts
+      text: const problems = checkProof(diagram, repo);
+  - from: cli
+    to: draw
+    label: asks for a picture
+    proof:
+      file: src/cli.ts
+      text: await drawDiagram(diagram);
+  - from: draw
+    to: layout
+    label: places everything
+    proof:
+      file: src/draw.ts
+      text: const layout = await layOut(diagram);
+  - from: cli
+    to: pictures
+    label: saves
+    main: true
+    proof:
+      file: src/cli.ts
+      text: writeFileSync(join(folder, "diagram-light.svg"), light);
+  - from: action
+    to: publish
+    label: then runs
+    proof:
+      file: action.yml
+      text: bash "$TOOL/action/publish.sh"
+  - from: publish
+    to: pull-request
+    label: commits, comments
+    proof:
+      file: action/publish.sh
+      text: git push --quiet origin "HEAD:refs/heads/$BRANCH"

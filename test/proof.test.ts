@@ -31,15 +31,15 @@ describe("checking the proof", () => {
 
   it("names the arrow when its quote is gone", () => {
     writeFileSync(join(repo, "README.md"), "Run it with pnpm dev.");
-    expect(check()).toEqual(['Arrow from "user" to "start": the quote isn\'t in README.md any more. Recheck this arrow.']);
+    expect(check()).toEqual(['The arrow from "User" to "Start": the quote isn\'t in README.md any more.']);
   });
 
   it("notices missing files", () => {
     rmSync(join(repo, "README.md"));
     rmSync(join(repo, "src/start.ts"));
     expect(check()).toEqual([
-      'Box "start": src/start.ts isn\'t in the repo.',
-      'Arrow from "user" to "start": README.md isn\'t a file in the repo.',
+      '"Start": src/start.ts isn\'t in the repo.',
+      'The arrow from "User" to "Start": README.md isn\'t a file in the repo.',
     ]);
   });
 
@@ -47,6 +47,6 @@ describe("checking the proof", () => {
     writeFileSync(join(folder, "secret.txt"), "npm start");
     rmSync(join(repo, "README.md"));
     symlinkSync(join(folder, "secret.txt"), join(repo, "README.md"));
-    expect(check()).toEqual(['Arrow from "user" to "start": README.md isn\'t a file in the repo.']);
+    expect(check()).toEqual(['The arrow from "User" to "Start": README.md isn\'t a file in the repo.']);
   });
 });

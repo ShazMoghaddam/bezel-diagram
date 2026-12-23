@@ -1,0 +1,95 @@
+name: Bezel Diagram
+description: Keeps a repo's diagram up to date. Redraws it in your pull request, and warns you when the code no longer matches.
+author: Shaz Moghaddam
+branding:
+  icon: share-2
+  color: blue
+
+# How it stays safe: it never runs any code from the pull request, only reads it. The token is only given to the
+# one step that commits and comments, and that step can only commit the two pictures and the README.
+
+inputs:
+  file:
+    description: The YAML file that describes the repo
+    default: bezel-diagram.yml
+  pictures:
+    description: The folder to save the pictures in
+    default: docs
+  readme:
+    description: The README to put the diagram in. Leave it empty to only draw the pictures
+    default: README.md
+  checks:
+    description: A workflow file to run again after a redraw, such as checks.yml. It needs a workflow_dispatch trigger
+    default: ""
+  token:
+    description: Used to commit and comment
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check it's running on a branch
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        MAIN: ${{ github.event.repository.default_branch }}
+      run: |
+        if [ "$EVENT" != pull_request ] && [ "$EVENT" != workflow_dispatch ]; then
+          echo "::error::Bezel Diagram only runs on pull_request and workflow_dispatch, not on $EVENT."
+          exit 1
+        fi
+        if [ "$EVENT" = workflow_dispatch ] && [ "$BRANCH" = "$MAIN" ]; then
+          echo "::error::This never commits to $MAIN. Run it again and pick your branch under \"Use workflow from\"."
+          exit 1
+        fi
+
+    - name: Get the branch
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        fetch-depth: 0 # to see which files are new
+        persist-credentials: false
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Set up Bezel Diagram
+      shell: bash
+      env:
+        TOOL: ${{ github.action_path }}
+      run: |
+        cd "$TOOL"
+        npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+        npm run --silent build
+
+    - name: Draw and check
+      id: review
+      shell: bash
+      env:
+        TOOL: ${{ github.action_path }}
+        FILE: ${{ inputs.file }}
+        PICTURES: ${{ inputs.pictures }}
+        README: ${{ inputs.readme }}
+        SINCE: ${{ github.event.pull_request.base.sha || format('origin/{0}', github.event.repository.default_branch) }}
+      run: |
+        node "$TOOL/dist/cli.js" review "$FILE" --out "$PICTURES" --readme "$README" --since "$SINCE" --comment "$RUNNER_TEMP/bezel-diagram-comment.md" | tee "$RUNNER_TEMP/bezel-diagram.log"
+        echo "result=$(tail -n 1 "$RUNNER_TEMP/bezel-diagram.log")" >> "$GITHUB_OUTPUT"
+
+    - name: Commit and comment
+      shell: bash
+      env:
+        TOOL: ${{ github.action_path }}
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+        PULL_REQUEST: ${{ github.event.pull_request.number }}
+        # A pull request from a fork can't commit or comment, so it gets the summary only.
+        CAN_WRITE: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+        RESULT: ${{ steps.review.outputs.result }}
+        COMMENT: ${{ runner.temp }}/bezel-diagram-comment.md
+        PICTURES: ${{ inputs.pictures }}
+        README: ${{ inputs.readme }}
+        CHECKS: ${{ inputs.checks }}
+      run: bash "$TOOL/action/publish.sh"

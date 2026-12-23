@@ -1,0 +1,29 @@
+name: Diagram
+
+# Bezel Diagram keeping its own diagram up to date. This also tests the action on every pull request.
+# In your own repo, use "ShazMoghaddam/bezel-diagram@<version>" instead of "./" and leave out the first checkout.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # to commit the redrawn diagram
+  pull-requests: write # to leave the comment
+  actions: write # to run the checks on that commit
+
+concurrency:
+  group: diagram-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          readme: "" # The README already shows the energy example.
+          checks: checks.yml

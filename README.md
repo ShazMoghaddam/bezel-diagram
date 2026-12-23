@@ -7,7 +7,7 @@
 
 You describe the repo in a small YAML file. Bezel Diagram checks it, draws the picture in light and dark, and can keep your README up to date with both the picture and the proof.
 
-> **Early days.** This isn't on npm yet. A GitHub Action and AI-written first drafts are planned for v0.1.
+> **Early days.** The first release, v0.1, is on its way. It will add AI-written first drafts.
 
 <!-- bezel-diagram:start -->
 <!-- Written by Bezel Diagram. Change bezel-diagram.yml instead of this part, or your edits will be lost. -->
@@ -80,7 +80,7 @@ node dist/cli.js check path/to/bezel-diagram.yml --repo path/to/your-repo
 
 - `draw` makes `diagram-light.svg` and `diagram-dark.svg`.
 - `draw --readme path/to/README.md` also puts the picture and the "About this diagram" section in your README.
-- `check` confirms every quote is really in the code. It can't tell whether an arrow describes the code correctly, so a person still needs to check that.
+- `check` confirms every quote is really in the code. Add `--since main` to list new scripts and workflows that aren't in the diagram too. It can't tell whether an arrow describes the code correctly, so a person still needs to check that.
 
 ### Put it in your README
 
@@ -92,6 +92,43 @@ Add these two lines where the diagram should go:
 ```
 
 Then run `draw` with `--readme`. Only the part between the two lines changes, and it's rewritten each time, so make your edits in the YAML file instead.
+
+## Keep it up to date with the GitHub Action
+
+Add this file to your repo as `.github/workflows/diagram.yml`:
+
+```yaml
+name: Diagram
+
+on:
+  pull_request:
+
+permissions:
+  contents: write # to commit the redrawn picture
+  pull-requests: write # to leave the comment
+
+jobs:
+  diagram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ShazMoghaddam/bezel-diagram@main # use a release once there is one
+```
+
+It does two things on each pull request:
+
+- **Redraws.** If you've changed the YAML, it draws the new pictures, updates your README and commits them to the same pull request. It never commits to your main branch.
+- **Warns.** It checks every quote and looks for new scripts and workflows that aren't in the diagram. If something needs a look, it leaves one comment and keeps that comment up to date. It never stops you merging.
+
+| Setting | Default | What it's for |
+|---|---|---|
+| `file` | `bezel-diagram.yml` | The YAML file |
+| `pictures` | `docs` | The folder for the pictures |
+| `readme` | `README.md` | The README to update. Use `""` to only draw the pictures |
+| `checks` | none | A workflow to run again after a redraw, such as `checks.yml` |
+
+- **Use `checks` if your pull requests need a green tick.** GitHub doesn't run other workflows on a commit made by an action. This starts yours, but it needs `workflow_dispatch:` in that workflow and `actions: write` in this one.
+- **Pull requests from forks** can't be changed or commented on, so the result is in the run's summary instead.
+- **It only reads your code.** It never runs anything from the pull request, uses no AI and sends your code nowhere.
 
 ## The YAML file
 
@@ -157,6 +194,13 @@ Shape says what a thing is. Colour only says which group it's in.
 
 ## How it works
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagram-dark.svg">
+  <img src="docs/diagram-light.svg" alt="Diagram of how Bezel Diagram fits together. Your pull request starts the action, which runs the tool, which saves the light and dark pictures. The action then commits and comments on the pull request.">
+</picture>
+
+Bezel Diagram draws this one of itself, from [`bezel-diagram.yml`](bezel-diagram.yml), and its own action keeps it up to date.
+
 The code runs in four steps, one file each:
 
 1. [`read.ts`](src/read.ts) reads the YAML and explains any mistakes.
@@ -164,13 +208,13 @@ The code runs in four steps, one file each:
 3. [`layout.ts`](src/layout.ts) decides where everything goes.
 4. [`draw.ts`](src/draw.ts) turns that into an SVG, with the card from [`card.ts`](src/card.ts).
 
-[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it.
+[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
 
 The same file always gives the same picture. Nothing is sent anywhere.
 
 ## Credits
 
-- Heavily inspired by [GitDiagram](https://github.com/ahmedkhaleel2004/gitdiagram) by Ahmed Khaleel. Bezel Diagram has its own code and its own look.
+- Inspired by GitDiagram, with its own improved code, look and features.
 - Layout by [elkjs](https://github.com/kieler/elkjs), the JavaScript version of the Eclipse Layout Kernel: EPL-2.0.
 - [Figtree](https://github.com/erikdkennedy/figtree) and [IBM Plex Mono](https://github.com/IBM/plex), built into each picture: SIL Open Font License. The licences are in [`fonts/`](fonts).
 

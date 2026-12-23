@@ -1,14 +1,11 @@
 /** Writes the README section: the picture, then an "About this diagram" part that opens when you click it. */
 import { MEANINGS, readableDate } from "./card.js";
+import { plain } from "./markdown.js";
 import type { Diagram } from "./read.js";
 import { summarise } from "./words.js";
 
 export const START = "<!-- bezel-diagram:start -->";
 export const END = "<!-- bezel-diagram:end -->";
-
-/** Makes text from the YAML plain in Markdown, so it can't turn into links, tables, HTML or formatting. */
-const plain = (text: string) =>
-  text.replace(/[&<>"'|*_`~[\]\\@#$]/g, (letter) => `&#${letter.charCodeAt(0)};`).replaceAll("://", "&#58;//");
 
 /** A link to a file, or just its name when the repo isn't on GitHub. */
 function fileLink(repo: string, path: string): string {
@@ -92,12 +89,15 @@ function findMarker(readme: string, marker: string): number[] {
   return found;
 }
 
+/** Thrown when the README doesn't have the two marker lines. */
+export class MarkerError extends Error {}
+
 /** Swaps the part between the two markers and leaves the rest of the README exactly as it was. */
 export function updateReadme(readme: string, section: string): string {
   const [starts, ends] = [findMarker(readme, START), findMarker(readme, END)];
   const [start, end] = [starts[0], ends[0]];
   if (start === undefined || end === undefined || starts.length > 1 || ends.length > 1 || end < start) {
-    throw new Error(`The README needs these two lines, once each, where the diagram should go:\n\n${START}\n${END}`);
+    throw new MarkerError(`The README needs these two lines, once each, where the diagram should go:\n\n${START}\n${END}`);
   }
   const lineEnding = readme.includes("\r\n") ? "\r\n" : "\n";
   return readme.slice(0, start) + section.replaceAll("\n", lineEnding) + readme.slice(end + END.length);

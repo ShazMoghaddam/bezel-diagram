@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Layout, type Point, TARGET_WIDTH, layOut, straighten } from "../src/layout.js";
 import { readDiagram } from "../src/read.js";
@@ -69,6 +70,21 @@ describe.each(["vertical", "horizontal"] as const)("the energy diagram, %s", (di
       expect(layout.width).toBeLessThanOrEqual(TARGET_WIDTH * 1.05);
     });
   }
+});
+
+describe("a diagram with a loop", () => {
+  it("runs the main path forwards and the other arrow back", async () => {
+    const layout = await layOut(readDiagram(readFileSync("bezel-diagram.yml", "utf8")));
+    const boxes = new Map(layout.boxes.map((box) => [box.id, box]));
+    for (const { arrow } of layout.arrows.filter((a) => a.arrow.main)) {
+      expect((boxes.get(arrow.from) as Rect).y, `${arrow.from} to ${arrow.to}`).toBeLessThan((boxes.get(arrow.to) as Rect).y);
+    }
+    const back = layout.arrows.find(({ arrow }) => arrow.to === "pull-request");
+    const box = boxes.get("pull-request") as Rect;
+    // It comes up from underneath, so it stops just below the circle and its shadow.
+    expect(back?.points.at(-1)?.[1]).toBeGreaterThan(box.y + box.height / 2);
+    expect(back?.points.at(-1)?.[1]).toBeLessThan(box.y + box.height + 12);
+  });
 });
 
 describe("straightening", () => {
