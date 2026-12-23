@@ -4,6 +4,10 @@
 repo:
   name: Energy & the Economy
   link: https://github.com/ShazMoghaddam/europe-energy-economy
+  about: "A free data challenge about Europe's energy: what it costs, where it comes from and who pays."
+  built-with: Python, Bezel Charts, GitHub Actions
+  made-by: Shaz Moghaddam
+  last-checked: 2026-12-23
 
 direction: vertical
 

@@ -42,7 +42,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "example": "tsx src/cli.ts draw examples/europe-energy-economy/bezel-diagram.yml --out examples/europe-energy-economy",
+    "example": "tsx src/cli.ts draw examples/europe-energy-economy/bezel-diagram.yml --out examples/europe-energy-economy --readme README.md",
     "fonts": "tsx scripts/build-fonts.ts",
     "check": "npm run typecheck && npm test"
   },

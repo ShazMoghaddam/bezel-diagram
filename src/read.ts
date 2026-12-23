@@ -53,6 +53,11 @@ const diagramSchema = z.strictObject({
   repo: z.strictObject({
     name: text(60),
     link: z.url({ protocol: /^https$/, error: "Use a full link starting with https://" }),
+    about: text(160).optional(),
+    "built-with": text(40).optional(),
+    "made-by": text(40).optional(),
+    // The day a person last checked the diagram against the code. The tool never changes it.
+    "last-checked": z.iso.date("Use a real date, written like 2026-12-31").optional(),
   }),
   direction: z.enum(["vertical", "horizontal"], "Choose vertical or horizontal").default("vertical"),
   groups: z.record(id, text(32)).default({}),
