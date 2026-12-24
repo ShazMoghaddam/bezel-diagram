@@ -19,6 +19,9 @@ boxes:
   you:
     name: You
     kind: outside
+  anthropic:
+    name: Anthropic's AI
+    kind: outside
 
   action:
     name: Diagram action
@@ -46,6 +49,11 @@ boxes:
     kind: check
     group: tool
     path: src/proof.ts
+  draft:
+    name: First draft
+    kind: code
+    group: tool
+    path: src/draft.ts
   layout:
     name: Layout
     kind: code
@@ -102,6 +110,18 @@ arrows:
     proof:
       file: src/cli.ts
       text: await drawDiagram(diagram);
+  - from: cli
+    to: draft
+    label: asks for a draft
+    proof:
+      file: src/cli.ts
+      text: await writeDraft(repo, link, connect(model));
+  - from: draft
+    to: anthropic
+    label: sends chosen files
+    proof:
+      file: src/draft.ts
+      text: await ai.ask(INSTRUCTIONS, [question]);
   - from: draw
     to: layout
     label: places everything

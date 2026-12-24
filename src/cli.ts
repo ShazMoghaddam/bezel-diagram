@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 /** The commands you run. */
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { DEFAULT_MODEL, connect } from "./ai.js";
+import { MOST_LETTERS, describeCost, writeDraft, writeNotes } from "./draft.js";
 import { drawDiagram } from "./draw.js";
+import { gather } from "./gather.js";
 import { MarkerError, updateReadme, writeSection } from "./readme.js";
 import { checkProof } from "./proof.js";
 import { type Findings, filesAddedSince, findProblems, hasProblems, notInDiagram, writeComment } from "./review.js";
@@ -13,6 +17,8 @@ const HELP = `Bezel Diagram draws how a repo fits together, from a YAML file.
 
   bezel-diagram draw  [file] [--out folder] [--readme file]    Draw diagram-light.svg and diagram-dark.svg
   bezel-diagram check [file] [--repo folder] [--since ref]     Check every quote is really in the code
+  bezel-diagram draft [file] [--repo folder] [--link url] [--model name] [--notes file] [--list]
+                                                               Write a first draft with AI, for you to check
   bezel-diagram review [file] --comment file [all of the above]
                                                                Draw and check, then write a comment for a pull request
 
@@ -21,6 +27,10 @@ file      The YAML file. Default: bezel-diagram.yml
 --readme  A README to put the diagram in, with every arrow's proof underneath
 --repo    The repo the diagram describes. Default: this folder
 --since   A branch or commit. Also lists scripts and workflows added since then that aren't in the diagram
+--link    The repo's web address. Default: worked out from git
+--model   The Anthropic model that writes the draft. Default: ${DEFAULT_MODEL}
+--notes   Where to save notes for whoever checks the draft
+--list    Only list the files that would be sent. Nothing is sent and it costs nothing
 --comment Where to save the comment. Always saved, even when there's nothing to warn about
 `;
 
@@ -35,11 +45,16 @@ interface Options {
   repo?: string;
   since?: string;
   comment?: string;
+  link?: string;
+  model?: string;
+  notes?: string;
+  list?: boolean;
 }
 /** Which options go with which command. */
 const COMMANDS: Record<string, (keyof Options)[]> = {
   draw: ["out", "readme"],
   check: ["repo", "since"],
+  draft: ["repo", "link", "model", "notes", "list"],
   review: ["out", "readme", "repo", "since", "comment"],
 };
 
@@ -74,6 +89,39 @@ async function draw(diagram: Diagram, { out: folder = ".", readme: readmeFile }:
   return layout;
 }
 
+/** The repo's web address, from git. Any name or password in it is dropped. */
+function linkFromGit(repo: string): string | undefined {
+  try {
+    const remote = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const match = /^(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@|git@)([^:/]+)[:/](.+?)(?:\.git)?\/?$/.exec(remote);
+    return match ? `https://${match[1]}/${match[2]}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function draft(file: string, { repo = ".", link = linkFromGit(repo), model = DEFAULT_MODEL, notes, list }: Options): Promise<number> {
+  if (list) {
+    const { read: files, noRoom, secret } = gather(repo, MOST_LETTERS);
+    const show = (title: string, paths: string[]) => paths.length > 0 && console.log(`${title}\n${paths.map((path) => `  ${path}`).join("\n")}\n`);
+    show("These files would be sent to Anthropic:", files.map(({ path }) => path));
+    show("There's no room for these:", noRoom);
+    show("Never sent, as they might hold secrets:", secret);
+    console.log("The names of all your other tracked files would be sent too, but not what's in them.");
+    return 0;
+  }
+  if (existsSync(file)) throw new Error(`${file} already exists, and drafting never overwrites it. Move or delete it first if you want a new draft.`);
+  if (!link) throw new Error("Couldn't work out the repo's web address. Add it with --link.");
+  console.log(`Reading the repo and asking ${model}. This can take a few minutes.`);
+  const result = await writeDraft(repo, link, connect(model));
+  writeFileSync(file, result.yaml);
+  if (notes) writeFileSync(notes, writeNotes(result));
+  console.log(`Wrote ${file}: ${Object.keys(result.diagram.boxes).length} boxes and ${result.diagram.arrows.length} arrows (${describeCost(model, result.usage)}).`);
+  if (result.problems.length > 0) console.log(`Left out or changed by our checks:\n${result.problems.map((problem) => `  - ${problem}`).join("\n")}`);
+  console.log("Now check every arrow. Only a person can tell whether they're true.");
+  return 0;
+}
+
 /** For pull requests. Mistakes in the diagram become part of the comment, so they never fail the run. */
 async function review(file: string, options: Options): Promise<number> {
   if (!options.comment) throw new Error("review needs --comment, to know where to save the comment.");
@@ -97,7 +145,7 @@ async function run(): Promise<number> {
   const text = { type: "string" } as const;
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { out: text, readme: text, repo: text, since: text, comment: text, help: { type: "boolean", short: "h" } },
+    options: { out: text, readme: text, repo: text, since: text, comment: text, link: text, model: text, notes: text, list: { type: "boolean" }, help: { type: "boolean", short: "h" } },
   });
   const { help, ...options } = values;
   const [command, file = "bezel-diagram.yml", ...rest] = positionals;
@@ -114,6 +162,7 @@ async function run(): Promise<number> {
   if (wrong) throw new Error(`--${wrong} doesn't work with ${command}.`);
 
   if (command === "review") return review(file, options);
+  if (command === "draft") return draft(file, options);
   let diagram: Diagram;
   try {
     diagram = read(file);

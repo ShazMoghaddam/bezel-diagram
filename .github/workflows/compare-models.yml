@@ -1,0 +1,50 @@
+name: Compare models
+
+# Asks three models to draft the energy repo and scores them against the version a person checked.
+# It costs about a dollar, so it only runs when started by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: How many drafts to ask each model for
+        type: choice
+        options: ["1", "2", "3"]
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compare-models
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # The exact version of the repo that the checked example describes.
+      - uses: actions/checkout@v7
+        with:
+          repository: ShazMoghaddam/europe-energy-economy
+          ref: d79afeb35c64ecbde5958d660eccaa775b8b96a6
+          path: energy-repo
+          persist-credentials: false
+      - name: Draft and score
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RUNS: ${{ inputs.runs }}
+        run: npx tsx scripts/compare-models.ts energy-repo results "$RUNS"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: drafts
+          path: results
+          if-no-files-found: ignore
