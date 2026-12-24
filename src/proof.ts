@@ -20,6 +20,12 @@ function findInRepo(root: string, path: string): string | undefined {
 /** Whether a path is really in the repo. */
 export const isInRepo = (repoFolder: string, path: string) => findInRepo(realpathSync(repoFolder), path) !== undefined;
 
+/** Whether a path is a folder in the repo. */
+export function isFolder(repoFolder: string, path: string): boolean {
+  const real = findInRepo(realpathSync(repoFolder), path);
+  return real !== undefined && statSync(real).isDirectory();
+}
+
 /** Whether a quote is really in a file. */
 export function hasQuote(repoFolder: string, path: string, quote: string): boolean {
   const file = findInRepo(realpathSync(repoFolder), path);

@@ -7,7 +7,7 @@ import { type Ai, type Answer, type Usage, costOf } from "./ai.js";
 import { type Gathered, gather } from "./gather.js";
 import { plain } from "./markdown.js";
 import { INSTRUCTIONS, askForFixes, describeRepo } from "./prompt.js";
-import { hasQuote, isInRepo } from "./proof.js";
+import { hasQuote, isFolder, isInRepo } from "./proof.js";
 import { type Diagram, readDiagram } from "./read.js";
 import { GROUP_COLOURS } from "./theme.js";
 import { mainPath } from "./words.js";
@@ -54,7 +54,11 @@ export function tidy(answer: Answer, repoFolder: string, link: string): Tidied {
     else if (!groups.has(slug(box.group))) problems.push(`The box "${name}" isn't in a group that exists.`);
     else if (!path || path === "." || path.startsWith("/") || path.split("/").includes("..") || !isInRepo(repoFolder, path)) {
       problems.push(`The box "${name}" points to "${path}", which isn't in the repo.`);
-    } else boxes.set(id, { name, kind: box.kind, group: slug(box.group), path });
+    } else {
+      // The / at the end shows readers it's a folder.
+      const shown = isFolder(repoFolder, path) ? `${path.replace(/\/+$/, "")}/` : path;
+      boxes.set(id, { name, kind: box.kind, group: slug(box.group), path: shown });
+    }
   }
 
   const arrows: Diagram["arrows"] = [];

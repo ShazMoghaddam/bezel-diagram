@@ -13,6 +13,11 @@ export const README_WIDTH = 850;
 /** A little wider than that is fine, as text only shrinks slightly. */
 export const TARGET_WIDTH = 1000;
 const MARGIN = 30;
+/** Space inside a group, around its boxes. */
+const GROUP_PADDING = { top: 58, side: 26, bottom: 28 };
+/** Where a group's title starts, and the least space after it. */
+const TITLE_INDENT = 21;
+const TITLE_END = 12;
 /** Clear space around the card. */
 const CARD_GAP = 24;
 const LABEL_HEIGHT = 24;
@@ -66,7 +71,10 @@ const spacing: LayoutOptions = {
 const QUICK = 7;
 const FULL = 60;
 
-function buildGraph(diagram: Diagram, stacks: Stack[], effort: number): ElkNode {
+/** How much room a title takes. */
+const titleWidth = (title: string) => measure(title, "title", TEXT.title) + title.length * TEXT.titleSpacing + 6;
+
+function buildGraph(diagram: Diagram, stacks: Stack[], effort: number, widen: Map<string, number>): ElkNode {
   const node = ([id, box]: [string, Box]): ElkNode => ({ id: `box:${id}`, ...sizeOf(box.kind, wordsFor(box)) });
   const boxes = Object.entries(diagram.boxes);
 
@@ -109,11 +117,17 @@ function buildGraph(diagram: Diagram, stacks: Stack[], effort: number): ElkNode 
     },
     children: [
       ...boxes.filter(([, box]) => !box.group).map(node),
-      ...Object.keys(diagram.groups).map((group) => ({
-        id: `group:${group}`,
-        layoutOptions: { ...spacing, "elk.padding": "[top=58,left=26,bottom=28,right=26]" },
-        children: boxes.filter(([, box]) => box.group === group).map(node),
-      })),
+      ...Object.keys(diagram.groups).map((group) => {
+        const side = GROUP_PADDING.side + (widen.get(group) ?? 0);
+        return {
+          id: `group:${group}`,
+          layoutOptions: {
+            ...spacing,
+            "elk.padding": `[top=${GROUP_PADDING.top},left=${side},bottom=${GROUP_PADDING.bottom},right=${side}]`,
+          },
+          children: boxes.filter(([, box]) => box.group === group).map(node),
+        };
+      }),
     ],
     edges: [...arrows, ...holds],
   };
@@ -128,6 +142,19 @@ function leadsTo(diagram: Diagram, stacks: Stack[]): (from: string, to: string) 
     for (const here of seen) for (const [a, b] of links) if (a === here) seen.add(b);
     return seen.has(to);
   };
+}
+
+/** Notes how much wider each group has to be for its title. Says whether anything needs to change. */
+function widenForTitles(diagram: Diagram, result: ElkNode, widen: Map<string, number>): boolean {
+  let changed = false;
+  for (const [group, title] of Object.entries(diagram.groups)) {
+    const width = result.children?.find(({ id }) => id === `group:${group}`)?.width ?? 0;
+    const short = TITLE_INDENT + titleWidth(title) + TITLE_END - width;
+    if (short <= 0) continue;
+    widen.set(group, (widen.get(group) ?? 0) + Math.ceil(short / 2));
+    changed = true;
+  }
+  return changed;
 }
 
 interface Option {
@@ -178,8 +205,12 @@ function costOf(result: ElkNode): number {
  * When it's too wide, try putting groups under each other, keep the best few options and build on those.
  */
 async function place(diagram: Diagram): Promise<ElkNode> {
+  // Extra space on each side of a group that's too narrow for its title. ELK has a setting for the smallest width,
+  // but ignores it for most of our groups, so we measure and try again. Later attempts start from what we learnt.
+  const widen = new Map<string, number>();
   const attempt = async (stacks: Stack[], effort: number): Promise<Option> => {
-    const result = await elk.layout(buildGraph(diagram, stacks, effort));
+    let result = await elk.layout(buildGraph(diagram, stacks, effort, widen));
+    if (widenForTitles(diagram, result, widen)) result = await elk.layout(buildGraph(diagram, stacks, effort, widen));
     return { stacks, result, cost: costOf(result) };
   };
   const start = await attempt([], FULL);
@@ -262,9 +293,9 @@ const crosses = (points: Point[], { x, y, width, height }: Rect) =>
 
 /** Puts a group's title at the top left, or as far right as it takes to stay clear of arrows. */
 function placeTitle(title: string, group: Rect, arrows: PlacedArrow[]): Rect {
-  const width = measure(title, "title", TEXT.title) + title.length * TEXT.titleSpacing + 6;
-  const spot = { x: group.x + 21, y: group.y + 14, width, height: LABEL_HEIGHT };
-  for (let x = spot.x; x + width < group.x + group.width - 12; x += 2) {
+  const width = titleWidth(title);
+  const spot = { x: group.x + TITLE_INDENT, y: group.y + 14, width, height: LABEL_HEIGHT };
+  for (let x = spot.x; x + width < group.x + group.width - TITLE_END; x += 2) {
     const clear = { ...spot, x: x - 4, width: width + 8 };
     if (!arrows.some(({ points }) => crosses(points, clear))) return { ...spot, x };
   }

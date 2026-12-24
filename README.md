@@ -120,13 +120,13 @@ Then go to **Actions > Draft diagram > Run workflow**. The draft and its picture
 - **You still need to check it.** Every quote is confirmed to be in the code, and arrows without one are left out. That doesn't prove an arrow is true, and the AI can miss things.
 - **Drafting sends code to Anthropic.** It sends your README, workflows, main code files and the names of your other files. To see exactly which ones, without sending anything, run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
 - **Files that look like they hold secrets are never sent.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
-- **It costs a little.** Anthropic charges your API key for each draft. A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
+- **It costs a little.** Anthropic charges your API key for each draft. In our test on [one repo](examples/europe-energy-economy), a draft cost about 1 cent with the default model, 26 cents with Sonnet 5.6 and 40 cents with Opus 5.6. A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
 - **It never overwrites a diagram you already have.** Redraws and warnings don't use AI.
 
 | Setting | Default | What it's for |
 |---|---|---|
 | `api-key` | | Your Anthropic API key. Always use a secret |
-| `model` | `claude-sonnet-5-6` | The Anthropic model |
+| `model` | `claude-haiku-5-5` | The Anthropic model. `claude-sonnet-5-6` and `claude-opus-5-6` tend to add more detail, but cost more |
 | `branch` | `draft-diagram` | The new branch |
 | `file` | `bezel-diagram.yml` | Where to save the YAML file |
 | `pictures` | `docs` | The folder for the pictures |

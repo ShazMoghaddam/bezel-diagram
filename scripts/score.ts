@@ -3,10 +3,13 @@ import type { Diagram } from "../src/read.js";
 
 export interface Score {
   /** The things we know people and tools get wrong about this repo. */
-  facts: { fact: string; result: "right" | "wrong" | "missing" }[];
-  /** Arrows between two parts of the repo that match the checked version, and those that don't. */
+  facts: { fact: string; result: "right" | "wrong" | "not shown" }[];
+  /**
+   * Arrows compared with the checked version. "Not shown" and "extra" aren't mistakes on their own: a draft can
+   * draw several files as one box, or show something true that we left out. Only "wrong" facts are sure mistakes.
+   */
   found: string[];
-  missed: string[];
+  notShown: string[];
   extra: string[];
 }
 
@@ -37,11 +40,11 @@ export function score(draft: Diagram, checked: Diagram): Score {
 
   const never = (fact: string, from: string, to: string) => ({
     fact,
-    result: !places.has(from) ? ("missing" as const) : theirs.has(`${from} → ${to}`) ? ("wrong" as const) : ("right" as const),
+    result: !places.has(from) ? ("not shown" as const) : theirs.has(`${from} → ${to}`) ? ("wrong" as const) : ("right" as const),
   });
   const always = (fact: string, from: string, to: string) => ({
     fact,
-    result: theirs.has(`${from} → ${to}`) ? ("right" as const) : ("missing" as const),
+    result: theirs.has(`${from} → ${to}`) ? ("right" as const) : ("not shown" as const),
   });
   return {
     facts: [
@@ -51,7 +54,7 @@ export function score(draft: Diagram, checked: Diagram): Score {
       always("build.py updates the main README", "findings/build.py", "README.md"),
     ],
     found: [...ours].filter((arrow) => theirs.has(arrow)),
-    missed: [...ours].filter((arrow) => !theirs.has(arrow)),
+    notShown: [...ours].filter((arrow) => !theirs.has(arrow)),
     extra: [...theirs].filter((arrow) => !ours.has(arrow)),
   };
 }
