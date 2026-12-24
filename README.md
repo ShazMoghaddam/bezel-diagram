@@ -253,7 +253,6 @@ The same file always gives the same picture. Drawing and checking happen on your
 
 ## Credits
 
-- Inspired by GitDiagram, with its own improved code, look and features.
 - Layout by [elkjs](https://github.com/kieler/elkjs), the JavaScript version of the Eclipse Layout Kernel: EPL-2.0.
 - [Figtree](https://github.com/erikdkennedy/figtree) and [IBM Plex Mono](https://github.com/IBM/plex), built into each picture: SIL Open Font License. The licences are in [`fonts/`](fonts).
 
