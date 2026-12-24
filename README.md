@@ -120,6 +120,7 @@ Then go to **Actions > Draft diagram > Run workflow**. The draft and its picture
 - **You still need to check it.** Every quote is confirmed to be in the code, and arrows without one are left out. That doesn't prove an arrow is true, and the AI can miss things.
 - **Drafting sends code to Anthropic.** It sends your README, workflows, main code files and the names of your other files. To see exactly which ones, without sending anything, run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
 - **Files that look like they hold secrets are never sent.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
+- **It reads the most useful files first.** That's your README, workflows, whatever starts things and the files that many others use. In folders full of similar files, it may only read a couple.
 - **It costs a little.** Anthropic charges your API key for each draft. In our test on [one repo](examples/europe-energy-economy), a draft cost about 1 cent with the default model, 26 cents with Sonnet 5.6 and 40 cents with Opus 5.6. A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
 - **It never overwrites a diagram you already have.** Redraws and warnings don't use AI.
 
@@ -246,7 +247,7 @@ The code runs in four steps, one file each:
 3. [`layout.ts`](src/layout.ts) decides where everything goes.
 4. [`draw.ts`](src/draw.ts) turns that into an SVG, with the card from [`card.ts`](src/card.ts).
 
-[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. For a first draft, [`gather.ts`](src/gather.ts) chooses the files, [`prompt.ts`](src/prompt.ts) holds what we ask the AI, and [`draft.ts`](src/draft.ts) checks its answer. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
+[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. For a first draft, [`gather.ts`](src/gather.ts) chooses the files, with [`uses.ts`](src/uses.ts) counting which ones the others rely on, [`prompt.ts`](src/prompt.ts) holds what we ask the AI, and [`draft.ts`](src/draft.ts) checks its answer. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
 
 The same file always gives the same picture. Drawing and checking happen on your own computer or in your own workflow, and only drafting sends anything out.
 

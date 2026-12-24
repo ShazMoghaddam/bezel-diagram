@@ -1,0 +1,61 @@
+name: Try a repo
+
+# Drafts a diagram of any public repo, to test how well drafting works. The draft is a download on the run's page.
+# It uses this repo's API key and costs money, so it only runs when started by hand. The other repo's code is
+# only ever read, never run, and nothing is saved to it.
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: A public repo, such as ShazMoghaddam/bezel-charts
+        type: string
+        required: true
+      model:
+        description: The model that writes the draft
+        type: choice
+        options: [claude-haiku-5-5, claude-sonnet-5-6, claude-opus-5-6]
+        default: claude-haiku-5-5
+      drafts:
+        description: How many drafts to write
+        type: choice
+        options: ["1", "2", "3"]
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-a-repo
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repo }}
+          path: other-repo
+          persist-credentials: false
+      - name: Write the drafts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REPO: ${{ inputs.repo }}
+          MODEL: ${{ inputs.model }}
+          DRAFTS: ${{ inputs.drafts }}
+        run: bash scripts/try-repo.sh other-repo results
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: drafts
+          path: results
+          if-no-files-found: ignore
