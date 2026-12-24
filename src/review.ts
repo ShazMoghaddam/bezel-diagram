@@ -3,6 +3,8 @@
  * and write it up as one friendly warning. It never fails because of what it finds.
  */
 import { execFileSync } from "node:child_process";
+import { lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type Layout, README_WIDTH } from "./layout.js";
 import { plain } from "./markdown.js";
 import { checkProof } from "./proof.js";
@@ -41,6 +43,27 @@ export function notInDiagram(diagram: Diagram, files: string[]): string[] {
   );
 }
 
+/**
+ * Whether a workflow only runs Bezel Diagram. Everyone who sets it up adds one, so warning about it would be noise.
+ * A workflow that does anything else as well still counts as new.
+ */
+export function onlyRunsUs(workflow: string): boolean {
+  const steps = [...workflow.matchAll(/^[ \t-]*(uses|run):[ \t]*["']?([^\s"'#]*)/gm)];
+  const ours = steps.filter(([, , value]) => /^ShazMoghaddam\/bezel-diagram(?:\/draft)?@/i.test(value ?? ""));
+  const others = steps.filter(([, key, value]) => key === "run" || !/^(?:ShazMoghaddam\/bezel-diagram(?:\/draft)?|actions\/checkout)@/i.test(value ?? ""));
+  return ours.length > 0 && others.length === 0;
+}
+
+/** Files added since the branch started that might need a box. */
+export function newFiles(diagram: Diagram, repoFolder: string, since: string): string[] {
+  return notInDiagram(diagram, filesAddedSince(repoFolder, since)).filter((file) => {
+    if (!WORKFLOW.test(file)) return true;
+    const path = join(repoFolder, file);
+    // A link could point outside the repo, so only real files are read.
+    return !(lstatSync(path, { throwIfNoEntry: false })?.isFile() && onlyRunsUs(readFileSync(path, "utf8")));
+  });
+}
+
 /** How big box names look once GitHub shrinks the picture to fit a README. */
 export function textSizeInReadme({ width }: Pick<Layout, "width">): number {
   return TEXT.name * Math.min(1, README_WIDTH / width);
@@ -62,7 +85,7 @@ export function findProblems(diagram: Diagram, layout: Layout, repoFolder: strin
   return {
     mistakes: [],
     outOfDate: checkProof(diagram, repoFolder),
-    missing: since ? notInDiagram(diagram, filesAddedSince(repoFolder, since)) : [],
+    missing: since ? newFiles(diagram, repoFolder, since) : [],
     ...(size < SMALLEST_TEXT ? { smallText: Math.round(size) } : {}),
   };
 }

@@ -10,7 +10,7 @@ import { drawDiagram } from "./draw.js";
 import { gather } from "./gather.js";
 import { MarkerError, updateReadme, writeSection } from "./readme.js";
 import { checkProof } from "./proof.js";
-import { type Findings, filesAddedSince, findProblems, hasProblems, notInDiagram, writeComment } from "./review.js";
+import { type Findings, findProblems, hasProblems, newFiles, writeComment } from "./review.js";
 import { type Diagram, DiagramError, type Problem, formatProblem, readDiagram } from "./read.js";
 
 const HELP = `Bezel Diagram draws how a repo fits together, from a YAML file.
@@ -177,7 +177,7 @@ async function run(): Promise<number> {
   }
   const repo = options.repo ?? ".";
   const problems = checkProof(diagram, repo);
-  const missing = options.since ? notInDiagram(diagram, filesAddedSince(repo, options.since)) : [];
+  const missing = options.since ? newFiles(diagram, repo, options.since) : [];
   problems.push(...missing.map((path) => ({ message: `${path} is new, but isn't in the diagram.` })));
   if (problems.length > 0) return report("Some of the diagram may be out of date:", problems);
   console.log(`All ${diagram.arrows.length} quotes are in the code. Only a person can check that the arrows describe it correctly.`);

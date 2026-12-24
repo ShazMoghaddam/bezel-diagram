@@ -20,7 +20,7 @@ The first release.
 - A card in a free corner shows what the repo is, where it lives, when a person last checked the diagram and what each shape means.
 - `draw --readme` puts the picture in a README, with an "About this diagram" section: the diagram in words, and every arrow with a link to its proof.
 - Pictures have alt text and a description for screen readers, written from the YAML.
-- A GitHub Action redraws the diagram in the same pull request as the YAML change, and leaves one comment when the diagram may be out of date. It's only ever a warning.
+- A GitHub Action redraws the diagram in the same pull request as the YAML change, and leaves one comment when the diagram may be out of date. It's only ever a warning, and it never warns about Bezel Diagram's own workflows.
 - AI can write the first draft, from a button in GitHub Actions or `bezel-diagram draft`. Arrows without real proof are fixed once or left out, files that might hold secrets are never sent, and a person still has to check the result. It uses Claude Haiku 5.5 unless you choose another model.
 - Drafts read the files that others rely on first, and only a couple from folders full of similar ones.
 - `check --since` lists new scripts and workflows that aren't in the diagram. `review` does everything the action needs in one go.
