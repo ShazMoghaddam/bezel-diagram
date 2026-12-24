@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
+The first release.
+
 ### Added
 
 - `bezel-diagram draw` reads a YAML file and draws the diagram as an SVG, in light and dark.
@@ -22,3 +26,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `check --since` lists new scripts and workflows that aren't in the diagram. `review` does everything the action needs in one go.
 - Arrows can loop back, and the main path always flows forwards.
 - A first example, [europe-energy-economy](examples/europe-energy-economy), checked against the real code.
+
+[Unreleased]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ShazMoghaddam/bezel-diagram/releases/tag/v0.1.0

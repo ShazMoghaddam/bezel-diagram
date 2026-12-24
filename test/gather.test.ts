@@ -85,7 +85,7 @@ describe("choosing what the AI reads", () => {
     const user = 'import { x } from "../zz-shared.js";';
     add({ "src/zz-shared.ts": "x", "src/a.ts": "", "src/b.ts": "", "src/c.ts": "", "src/parts/a.ts": user, "src/parts/b.ts": user, "src/parts/c.ts": user });
     expect(choose().read).toEqual([
-      ...["src/zz-shared.ts", "src/parts/a.ts", "src/a.ts", "src/parts/b.ts"],
+      ...["src/zz-shared.ts", "src/a.ts", "src/parts/a.ts", "src/parts/b.ts"],
       ...["src/b.ts", "src/parts/c.ts", "src/c.ts"],
     ]);
   });

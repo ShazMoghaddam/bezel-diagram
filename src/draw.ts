@@ -10,7 +10,7 @@ import { type Paint, THEMES, type Theme, type ThemeName } from "./theme.js";
 import { summarise } from "./words.js";
 
 /** GitHub doesn't load web fonts for pictures, so the fonts travel inside the SVG. */
-function fontStyles(): string {
+export function fontStyles(): string {
   const face = (family: string, weight: number, file: string) =>
     `@font-face{font-family:'${family}';font-weight:${weight};src:url(data:font/woff2;base64,${readFileSync(new URL(file, FONT_FOLDER)).toString("base64")}) format('woff2')}`;
   return [
@@ -24,7 +24,10 @@ function fontStyles(): string {
   ].join("");
 }
 
-function drawBox({ box, words, ...place }: PlacedBox, paint: Paint, fill: string): string {
+/** Only the parts of a placed box that drawing needs, so the banner can use it too. */
+export type DrawnBox = Omit<PlacedBox, "id" | "box"> & { box: Pick<PlacedBox["box"], "name" | "kind"> };
+
+export function drawBox({ box, words, ...place }: DrawnBox, paint: Paint, fill: string): string {
   const { x, y, width, height } = place;
   const extra = detail(box.kind, place);
   const midX = n(x + width / 2);
@@ -74,14 +77,17 @@ function drawArrow({ arrow, points }: PlacedArrow, theme: Theme): string {
   );
 }
 
+export const gradient = (id: string, { top, bottom }: Paint) =>
+  `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`;
+
+export const shadow = (theme: Theme) =>
+  `<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="${theme.shadow}" flood-opacity="${theme.shadowStrength}"/></filter>`;
+
 export function drawLayout(diagram: Diagram, layout: Layout, themeName: ThemeName): string {
   const theme: Theme = THEMES[themeName];
   const { width, height } = layout;
   const paintOf = (index: number) => theme.groups[index] as Paint;
   const indexOf = new Map(layout.groups.map((group) => [group.id, group.index]));
-
-  const gradient = (id: string, { top, bottom }: Paint) =>
-    `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`;
 
   const boxes = layout.boxes.map((box) => {
     const index = box.box.group === undefined ? undefined : indexOf.get(box.box.group);
@@ -111,7 +117,7 @@ export function drawLayout(diagram: Diagram, layout: Layout, themeName: ThemeNam
     `<title id="diagram-title">How ${safe(diagram.repo.name)} fits together</title>`,
     `<desc id="diagram-description">${safe(summarise(diagram))}</desc>`,
     `<defs><style>${fontStyles()}</style>`,
-    `<filter id="shadow" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="${theme.shadow}" flood-opacity="${theme.shadowStrength}"/></filter>`,
+    shadow(theme),
     gradient("outside", theme.outside),
     ...layout.groups.map(({ index }) => gradient(`group-${index}`, paintOf(index))),
     "</defs>",

@@ -1,6 +1,6 @@
 {
   "name": "bezel-diagram",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Turn a repo into one clear diagram of how it fits together, drawn from a small YAML file with proof from the code behind every arrow.",
   "keywords": [
@@ -42,6 +42,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "banner": "tsx scripts/build-banner.ts",
     "example": "tsx src/cli.ts draw examples/europe-energy-economy/bezel-diagram.yml --out examples/europe-energy-economy --readme README.md",
     "fonts": "tsx scripts/build-fonts.ts",
     "check": "npm run typecheck && npm test"

@@ -1,0 +1,25 @@
+# Monthly checks for out-of-date dependencies, with small updates grouped into one pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/London
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Stay on the oldest Node we support (see "engines" in package.json), so the code can't use anything newer.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The workflows, and both of our own actions.
+  - package-ecosystem: github-actions
+    directories: [/, /draft]
+    schedule:
+      interval: monthly
+      timezone: Europe/London
+    groups:
+      actions:
+        patterns: ["*"]
