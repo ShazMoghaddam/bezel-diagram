@@ -102,10 +102,10 @@ function linkFromGit(repo: string): string | undefined {
 
 async function draft(file: string, { repo = ".", link = linkFromGit(repo), model = DEFAULT_MODEL, notes, list }: Options): Promise<number> {
   if (list) {
-    const { read: files, noRoom, secret } = gather(repo, MOST_LETTERS);
+    const { read: files, notRead, secret } = gather(repo, MOST_LETTERS);
     const show = (title: string, paths: string[]) => paths.length > 0 && console.log(`${title}\n${paths.map((path) => `  ${path}`).join("\n")}\n`);
     show("These files would be sent to Anthropic:", files.map(({ path }) => path));
-    show("There's no room for these:", noRoom);
+    show("Not sent, as they don't fit or look like files above:", notRead);
     show("Never sent, as they might hold secrets:", secret);
     console.log("The names of all your other tracked files would be sent too, but not what's in them.");
     return 0;

@@ -185,7 +185,7 @@ export function describeCost(model: string, usage: Usage): string {
 
 /** Notes for the person checking the draft. */
 export function writeNotes({ diagram, gathered, problems, model, usage }: Draft): string {
-  const { read, noRoom, secret } = gathered;
+  const { read, notRead, secret } = gathered;
   const section = (title: string, items: string[]) => (items.length > 0 ? [`**${title}**`, "", ...listed(items), ""] : []);
   return [
     "## The first draft is ready to check",
@@ -199,7 +199,7 @@ export function writeNotes({ diagram, gathered, problems, model, usage }: Draft)
     "3. Fix the YAML, then add today's date as `last-checked`.",
     "",
     ...section("Left out or changed by our checks", problems),
-    ...section("Not read, as there wasn't room", noRoom),
+    ...section("Not read, as they didn't fit or looked like ones that were read", notRead),
     ...section("Never sent, as they might hold secrets", secret),
     `The AI read ${read.length} files. It saw the names of the rest, but not what's in them.`,
     "",

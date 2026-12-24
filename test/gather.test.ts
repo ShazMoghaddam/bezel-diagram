@@ -72,13 +72,42 @@ describe("choosing what the AI reads", () => {
   });
 
   it("says what didn't fit", () => {
-    add({ "a.py": "x".repeat(500), "b.py": "y".repeat(5000), "c.py": "z" });
-    expect(choose(1000)).toMatchObject({ read: ["a.py", "c.py"], noRoom: ["b.py"] });
+    add({ "a.py": "x".repeat(300), "b.py": "y".repeat(5000), "c.py": "z" });
+    expect(choose(1000)).toMatchObject({ read: ["a.py", "c.py"], notRead: ["b.py"] });
   });
 
   it("starts with the files that tie things together, and leaves side folders until last", () => {
     add({ "examples/main.py": "", "src/zebra.py": "", "src/apple.py": "", "src/main.py": "" });
     expect(choose().read).toEqual(["src/main.py", "src/apple.py", "src/zebra.py", "examples/main.py"]);
+  });
+
+  it("reads what many files use first, then a couple from each folder", () => {
+    const user = 'import { x } from "../zz-shared.js";';
+    add({ "src/zz-shared.ts": "x", "src/a.ts": "", "src/b.ts": "", "src/c.ts": "", "src/parts/a.ts": user, "src/parts/b.ts": user, "src/parts/c.ts": user });
+    expect(choose().read).toEqual([
+      ...["src/zz-shared.ts", "src/parts/a.ts", "src/a.ts", "src/parts/b.ts"],
+      ...["src/b.ts", "src/parts/c.ts", "src/c.ts"],
+    ]);
+  });
+
+  it("doesn't fill up on files that look alike", () => {
+    add(Object.fromEntries(["a", "b", "c", "d", "e", "f"].map((name) => [`lists/${name}.py`, "x".repeat(200)])));
+    const { read, notRead } = choose(1000);
+    expect(read).toEqual(["lists/a.py", "lists/b.py"]);
+    expect(notRead).toHaveLength(4);
+  });
+
+  it("always reads every workflow", () => {
+    const files = ["a", "b", "c", "d"].map((name) => `.github/workflows/${name}.yml`);
+    add(Object.fromEntries(files.map((file) => [file, "x".repeat(200)])));
+    expect(choose(1000).read).toEqual(files);
+  });
+
+  it("only reads the start of a very long file", () => {
+    add({ "long.py": "x".repeat(50_000), "main.py": "y".repeat(50_000) });
+    const { text } = choose();
+    expect(text.match(/x{100,}/)?.[0]).toHaveLength(25_000);
+    expect(text.match(/y{100,}/)?.[0]).toHaveLength(50_000);
   });
 
   it("doesn't show the AI our own section", () => {

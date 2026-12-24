@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { END, START } from "./readme.js";
+import { countUses } from "./uses.js";
 
 export interface SourceFile {
   path: string;
@@ -15,14 +16,15 @@ export interface Gathered {
   /** Every tracked file's name, so the AI knows what exists. */
   names: string[];
   read: SourceFile[];
-  /** Useful files that didn't fit. */
-  noRoom: string[];
+  /** Useful files that didn't fit, or are probably like the ones that were read. */
+  notRead: string[];
   /** Files that might hold secrets. Never sent. */
   secret: string[];
 }
 
-/** One very long file shouldn't push out all the others. */
+/** One very long file shouldn't push out all the others, so only the start is read. Files that start things get longer. */
 const LONGEST_FILE = 60_000;
+const LONGEST_OTHER_CODE = 25_000;
 const MOST_NAMES = 1_500;
 
 const SECRET_NAME =
@@ -35,6 +37,7 @@ const TESTS = /(?:^|\/)(?:tests?|__tests__|spec|fixtures|__mocks__)\/|(?:\.|_)(?
 const MADE_BY_MACHINE = /(?:^|\/)(?:node_modules|dist|build|vendor|coverage|\.next|__pycache__)\/|\.min\.|\.d\.ts$|\.lock$|-lock\./i;
 const OUR_OWN = /(?:^|\/)(?:bezel-diagram\.ya?ml|diagram-(?:light|dark)\.svg)$/;
 
+const CODE_RANK = 3;
 /** The order files are read in: what the repo says about itself, what runs by itself, then the code. */
 function rank(path: string): number | undefined {
   if (TESTS.test(path) || MADE_BY_MACHINE.test(path) || OUR_OWN.test(path)) return undefined;
@@ -42,35 +45,55 @@ function rank(path: string): number | undefined {
   if (/^readme(\.\w+)?$/.test(path.toLowerCase())) return 0;
   if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(path)) return 1;
   if (/^(?:package\.json|pyproject\.toml|action\.ya?ml|cargo\.toml|go\.mod|dockerfile|docker-compose\.ya?ml|netlify\.toml|vercel\.json)$/.test(name)) return 2;
-  if (CODE.test(path)) return 3;
+  if (CODE.test(path)) return CODE_RANK;
   if (/^readme(\.\w+)?$/.test(name) || /^contributing\.md$/.test(name)) return 4;
   return undefined;
 }
 
 /** Files that usually start things or tie them together, so they say the most about how a repo fits together. */
-const STARTING_POINT = /^(?:index|main|app|cli|server|build|run|render|__main__|manage|core)\.\w+$/i;
+const STARTING_POINT = /^(?:index|main|app|cli|server|build|run|render|__main__|__init__|manage|core)\.\w+$/i;
 /** Folders that rarely matter to a newcomer. Still read, but last. */
 const SIDE_FOLDER = /(?:^|\/)(?:experiments?|legacy|examples?|docs?|archive|old|benchmarks?)(?:\/|$)/i;
 
-/** The main folders first, then the side ones. */
-function inOrder(paths: string[]): string[] {
-  const side = (path: string) => SIDE_FOLDER.test(dirname(path));
-  return [...takeTurns(paths.filter((path) => !side(path))), ...takeTurns(paths.filter(side))];
+/** Used by this many others, a file is part of what holds the repo together. */
+const MANY_USES = 3;
+/** How many files to read from a folder before moving on. Big folders are often full of files that do the same job. */
+const FROM_EACH_FOLDER = 2;
+/** Extras are only read while this much of the room is free, as they add cost more than they add understanding. */
+const EXTRAS_FROM = 0.5;
+
+/**
+ * Sorts code by how much it's likely to explain:
+ * 1. what starts things, what many files use, and the best couple of files from each folder
+ * 2. other files that something uses
+ * 3. extras: files nothing seems to use, beyond that first couple, and side folders
+ */
+function sortCode(files: SourceFile[]): { main: SourceFile[]; extras: SourceFile[] } {
+  const uses = countUses(files);
+  const usesOf = ({ path }: SourceFile) => uses.get(path) ?? 0;
+  const starts = ({ path }: SourceFile) => STARTING_POINT.test(basename(path));
+
+  const folders = new Map<string, SourceFile[]>();
+  const best = [...files].sort(
+    (a, b) => Number(starts(b)) - Number(starts(a)) || usesOf(b) - usesOf(a) || (a.path < b.path ? -1 : 1),
+  );
+  for (const file of best) folders.set(dirname(file.path), [...(folders.get(dirname(file.path)) ?? []), file]);
+
+  const level = (file: SourceFile, place: number) => {
+    if (SIDE_FOLDER.test(dirname(file.path))) return 4;
+    if (place < FROM_EACH_FOLDER || starts(file) || usesOf(file) >= MANY_USES) return 1;
+    return usesOf(file) > 0 ? 2 : 3;
+  };
+  const depth = (folder: string) => (folder === "." ? 0 : folder.split("/").length);
+  const queues = [...folders].sort(([a], [b]) => depth(a) - depth(b) || (a < b ? -1 : 1)).map(([, queue]) => queue);
+  const at = (wanted: number) => takeTurns(queues.map((queue) => queue.filter((file, place) => level(file, place) === wanted)));
+  return { main: [...at(1), ...at(2)], extras: [...at(3), ...at(4)] };
 }
 
-/** Takes turns between folders, nearest the top first, so one big folder can't use up all the room. */
-function takeTurns(paths: string[]): string[] {
-  const first = (path: string) => (STARTING_POINT.test(basename(path)) ? 0 : 1);
-  const folders = new Map<string, string[]>();
-  for (const path of [...paths].sort((a, b) => first(a) - first(b) || (a < b ? -1 : 1))) {
-    const folder = dirname(path);
-    folders.set(folder, [...(folders.get(folder) ?? []), path]);
-  }
-  const depth = (folder: string) => (folder === "." ? 0 : folder.split("/").length);
-  const queues = [...folders].sort(([a], [b]) => depth(a) - depth(b)).map(([, files]) => files);
-  const result: string[] = [];
-  while (result.length < paths.length) for (const queue of queues) if (queue[0]) result.push(queue.shift() as string);
-  return result;
+/** One from each folder at a time, so one big folder can't use up all the room. */
+function takeTurns(queues: SourceFile[][]): SourceFile[] {
+  const longest = Math.max(0, ...queues.map(({ length }) => length));
+  return Array.from({ length: longest }, (_, turn) => queues.flatMap((queue) => queue[turn] ?? [])).flat();
 }
 
 /** Leaves out our own README section, so a new draft isn't copied from an old one. */
@@ -86,24 +109,17 @@ export function gather(repoFolder: string, room: number): Gathered {
   const secret = tracked.filter((path) => SECRET_NAME.test(path));
   const names = tracked.filter((path) => !SECRET_NAME.test(path) && !OUR_OWN.test(path));
 
-  const ranked = new Map<number, string[]>();
+  const notRead: string[] = [];
+  const ranked = new Map<number, SourceFile[]>();
   for (const path of names) {
     const place = rank(path);
-    if (place !== undefined) ranked.set(place, [...(ranked.get(place) ?? []), path]);
-  }
-  const order = [...ranked].sort(([a], [b]) => a - b).flatMap(([, paths]) => inOrder(paths));
-
-  const shown = names.length > MOST_NAMES ? [...names.slice(0, MOST_NAMES), `(and ${names.length - MOST_NAMES} more)`] : names;
-  let left = room - shown.join("\n").length;
-  const read: SourceFile[] = [];
-  const noRoom: string[] = [];
-  for (const path of order) {
+    if (place === undefined) continue;
     const file = join(repoFolder, path);
     // A link could point at something outside the repo, so links are never followed.
     const info = lstatSync(file, { throwIfNoEntry: false });
     if (!info?.isFile()) continue;
     if (info.size > 2_000_000) {
-      noRoom.push(path);
+      notRead.push(path);
       continue;
     }
     const raw = readFileSync(file, "utf8");
@@ -113,12 +129,25 @@ export function gather(repoFolder: string, room: number): Gathered {
       continue;
     }
     const whole = withoutOurSection(raw);
-    const text = whole.length > LONGEST_FILE ? `${whole.slice(0, LONGEST_FILE)}\n(The rest of this file is left out.)` : whole;
-    if (text.length > left) noRoom.push(path);
-    else {
-      read.push({ path, text });
-      left -= text.length;
-    }
+    const longest = place === CODE_RANK && !STARTING_POINT.test(basename(path)) ? LONGEST_OTHER_CODE : LONGEST_FILE;
+    const text = whole.length > longest ? `${whole.slice(0, longest)}\n(The rest of this file is left out.)` : whole;
+    ranked.set(place, [...(ranked.get(place) ?? []), { path, text }]);
   }
-  return { names: shown, read, noRoom, secret };
+  const code = sortCode(ranked.get(CODE_RANK) ?? []);
+  ranked.set(CODE_RANK, code.main);
+  const main = [...ranked].sort(([a], [b]) => a - b).flatMap(([, files]) => files);
+
+  const shown = names.length > MOST_NAMES ? [...names.slice(0, MOST_NAMES), `(and ${names.length - MOST_NAMES} more)`] : names;
+  let left = room - shown.join("\n").length;
+  const read: SourceFile[] = [];
+  const add = (file: SourceFile, keepFree: number) => {
+    if (left - file.text.length < keepFree) notRead.push(file.path);
+    else {
+      read.push(file);
+      left -= file.text.length;
+    }
+  };
+  for (const file of main) add(file, 0);
+  for (const file of code.extras) add(file, room * EXTRAS_FROM);
+  return { names: shown, read, notRead, secret };
 }

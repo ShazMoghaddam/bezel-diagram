@@ -137,10 +137,10 @@ describe("writing a draft", () => {
     for (let i = 0; i < 20; i++) writeFileSync(join(repo, `file${i}.py`), "x".repeat(20_000));
     execFileSync("git", ["-C", repo, "add", "."]);
     const count = async (text: string) => text.length; // Far more tokens than we'd guess.
-    const { read, noRoom } = await gatherToFit(repo, count);
+    const { read, notRead } = await gatherToFit(repo, count);
     expect(read.reduce((sum, { text }) => sum + text.length, 0)).toBeLessThan(MOST_TOKENS);
     expect(read.length).toBeGreaterThan(2);
-    expect(noRoom.length).toBeGreaterThan(0);
+    expect(notRead.length).toBeGreaterThan(0);
   });
 });
 
