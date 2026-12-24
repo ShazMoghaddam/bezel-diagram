@@ -79,6 +79,12 @@ describe("checking the AI's answer", () => {
     if (diagram) expect(checkProof(diagram, repo)).toEqual([]);
   });
 
+  it("marks folders with a / at the end, but not files", () => {
+    const { diagram } = tidy(change((a) => void ((a.boxes[2] as Answer["boxes"][number]).path = "out")), repo, LINK);
+    expect(diagram?.boxes.out?.path).toBe("out/");
+    expect(diagram?.boxes.main?.path).toBe("main.py");
+  });
+
   it("gives nothing when no arrow holds up", () => {
     expect(tidy(change((a) => void (a.arrows = [])), repo, LINK).diagram).toBeUndefined();
   });

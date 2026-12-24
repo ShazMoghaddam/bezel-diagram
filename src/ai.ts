@@ -4,7 +4,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { KINDS } from "./read.js";
 
-export const DEFAULT_MODEL = "claude-sonnet-5-6";
+/** Chosen by comparing three models on a repo we know well: as accurate as the others, simpler to read and far cheaper. */
+export const DEFAULT_MODEL = "claude-haiku-5-5";
 
 /** US dollars per million tokens, from platform.claude.com on 24 December 2026. Only used to estimate the cost. */
 const PRICES: Record<string, { input: number; output: number }> = {

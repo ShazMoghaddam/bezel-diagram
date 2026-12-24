@@ -41,15 +41,15 @@ for (const model of MODELS) {
       const right = result.facts.filter(({ result }) => result === "right").length;
       const wrong = result.facts.filter(({ result }) => result === "wrong").length;
       rows.push(
-        `| ${name} | ${right} right, ${wrong} wrong, ${result.facts.length - right - wrong} missing | ${result.found.length} of ${result.found.length + result.missed.length} | ${result.extra.length} | ${draft.firstProblems.length} then ${draft.problems.length} | $${cost.toFixed(3)} | ${seconds}s |`,
+        `| ${name} | ${right} right, ${wrong} wrong, ${result.facts.length - right - wrong} not shown | ${result.found.length} of ${result.found.length + result.notShown.length} | ${result.extra.length} | ${draft.firstProblems.length} then ${draft.problems.length} | $${cost.toFixed(3)} | ${seconds}s |`,
       );
       const list = (title: string, items: string[]) => (items.length > 0 ? [`${title}`, ...items.map((item) => `- ${item}`), ""] : []);
       details.push(
         `### ${name}`,
         "",
         ...list("Known facts:", result.facts.map(({ fact, result }) => `${result}: ${fact}`)),
-        ...list("Arrows it missed:", result.missed),
-        ...list("Arrows we don't have, to check by eye:", result.extra),
+        ...list("Arrows we have that it doesn't:", result.notShown),
+        ...list("Arrows it has that we don't, to check by eye:", result.extra),
         ...list("Left out or changed by our checks:", draft.problems),
       );
     } catch (error) {
@@ -62,11 +62,11 @@ for (const model of MODELS) {
 const report = [
   "## Which model drafts best?",
   "",
-  "| Draft | Known facts | Checked arrows found | Extra arrows | Problems, first try then final | Cost | Time |",
+  "| Draft | Known facts | Same arrows as ours | Other arrows | Problems, first try then final | Cost | Time |",
   "|---|---|---|---|---|---|---|",
   ...rows,
   "",
-  `Total: about $${total.toFixed(2)}. An extra arrow isn't always wrong, so check those by eye.`,
+  `Total: about $${total.toFixed(2)}. Only a wrong fact is a sure mistake. A draft can group things differently or show something true that we left out, so check the other arrows by eye.`,
   "",
   ...details,
 ].join("\n");

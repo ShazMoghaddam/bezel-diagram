@@ -72,6 +72,16 @@ describe.each(["vertical", "horizontal"] as const)("the energy diagram, %s", (di
   }
 });
 
+it.each(["vertical", "horizontal"] as const)("makes a group wide enough for a long title, %s", async (direction) => {
+  const energy = readDiagram(energyYaml());
+  const groups = Object.fromEntries(Object.keys(energy.groups).map((id) => [id, "Getting and storing the data"]));
+  const layout = await layOut({ ...energy, direction, groups });
+  for (const { x, width, titleAt } of layout.groups) {
+    expect(titleAt.x).toBeGreaterThan(x);
+    expect(titleAt.x + titleAt.width).toBeLessThanOrEqual(x + width);
+  }
+});
+
 describe("a diagram with a loop", () => {
   it("runs the main path forwards and the other arrow back", async () => {
     const layout = await layOut(readDiagram(readFileSync("bezel-diagram.yml", "utf8")));
