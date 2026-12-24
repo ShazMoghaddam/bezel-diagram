@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Ai, type Answer, type Turn, connect, costOf } from "../src/ai.js";
-import { MOST_TOKENS, gatherToFit, tidy, writeDraft, writeNotes } from "../src/draft.js";
+import { MOST_LETTERS, MOST_TOKENS, gatherToFit, tidy, writeDraft, writeNotes } from "../src/draft.js";
+import { gather } from "../src/gather.js";
 import { checkProof } from "../src/proof.js";
 import { readDiagram } from "../src/read.js";
 
@@ -141,6 +142,13 @@ describe("writing a draft", () => {
     expect(read.reduce((sum, { text }) => sum + text.length, 0)).toBeLessThan(MOST_TOKENS);
     expect(read.length).toBeGreaterThan(2);
     expect(notRead.length).toBeGreaterThan(0);
+    // What's sent is always the start of what --list shows.
+    expect(gather(repo, MOST_LETTERS).read.slice(0, read.length)).toEqual(read);
+  });
+
+  it("shortens a long list of tools without cutting a word in half", () => {
+    const { diagram } = tidy(change((a) => void (a.builtWith = "Python, JavaScript, HTML and CSS, GitHub Actions")), repo, LINK);
+    expect(diagram?.repo["built-with"]).toBe("Python, JavaScript, HTML and CSS");
   });
 });
 

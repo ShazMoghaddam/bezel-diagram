@@ -104,7 +104,7 @@ async function draft(file: string, { repo = ".", link = linkFromGit(repo), model
   if (list) {
     const { read: files, notRead, secret } = gather(repo, MOST_LETTERS);
     const show = (title: string, paths: string[]) => paths.length > 0 && console.log(`${title}\n${paths.map((path) => `  ${path}`).join("\n")}\n`);
-    show("These files would be sent to Anthropic:", files.map(({ path }) => path));
+    show("These files would be sent to Anthropic. If that turns out to be too much, the last ones are left out:", files.map(({ path }) => path));
     show("Not sent, as they don't fit or look like files above:", notRead);
     show("Never sent, as they might hold secrets:", secret);
     console.log("The names of all your other tracked files would be sent too, but not what's in them.");

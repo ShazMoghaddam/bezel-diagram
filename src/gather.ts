@@ -25,6 +25,8 @@ export interface Gathered {
 /** One very long file shouldn't push out all the others, so only the start is read. Files that start things get longer. */
 const LONGEST_FILE = 60_000;
 const LONGEST_OTHER_CODE = 25_000;
+/** A README says what matters near the top. After that, it's often a long list of options. */
+const LONGEST_README = 30_000;
 const MOST_NAMES = 1_500;
 
 const SECRET_NAME =
@@ -96,6 +98,11 @@ function takeTurns(queues: SourceFile[][]): SourceFile[] {
   return Array.from({ length: longest }, (_, turn) => queues.flatMap((queue) => queue[turn] ?? [])).flat();
 }
 
+function longestFor(path: string, place: number): number {
+  if (/\.md$/i.test(path) || place === 0) return LONGEST_README;
+  return place === CODE_RANK && !STARTING_POINT.test(basename(path)) ? LONGEST_OTHER_CODE : LONGEST_FILE;
+}
+
 /** Leaves out our own README section, so a new draft isn't copied from an old one. */
 function withoutOurSection(text: string): string {
   const [start, end] = [text.indexOf(START), text.lastIndexOf(END)];
@@ -129,7 +136,7 @@ export function gather(repoFolder: string, room: number): Gathered {
       continue;
     }
     const whole = withoutOurSection(raw);
-    const longest = place === CODE_RANK && !STARTING_POINT.test(basename(path)) ? LONGEST_OTHER_CODE : LONGEST_FILE;
+    const longest = longestFor(path, place);
     const text = whole.length > longest ? `${whole.slice(0, longest)}\n(The rest of this file is left out.)` : whole;
     ranked.set(place, [...(ranked.get(place) ?? []), { path, text }]);
   }
