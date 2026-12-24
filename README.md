@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+  <img src="assets/banner-light.svg" alt="Bezel Diagram: your repo in one clear diagram, and every arrow has its proof. A small diagram shows sources giving data to a refresh script, which writes datasets that feed a report. The line of code behind one arrow is shown underneath it. By Shaz Moghaddam, London.">
+</picture>
+
 # Bezel Diagram
 
 [![Checks](https://github.com/ShazMoghaddam/bezel-diagram/actions/workflows/checks.yml/badge.svg)](https://github.com/ShazMoghaddam/bezel-diagram/actions/workflows/checks.yml)
@@ -7,7 +12,9 @@
 
 You describe the repo in a small YAML file, or let AI write the first draft for you to check. Bezel Diagram checks it, draws the picture in light and dark, and can keep your README up to date with both the picture and the proof.
 
-> **Early days.** The first release, v0.1, is on its way.
+**[Quick start](#quick-start)** · [What the proof means](#what-the-proof-means) · [AI drafts](#ai-drafts) · [Pull requests](#keep-it-up-to-date) · [The YAML file](#the-yaml-file) · [On your computer](#use-it-on-your-computer) · [How it works](#how-it-works)
+
+## An example
 
 <!-- bezel-diagram:start -->
 <!-- Written by Bezel Diagram. Change bezel-diagram.yml instead of this part, or your edits will be lost. -->
@@ -59,82 +66,88 @@ A free data challenge about Europe&#39;s energy: what it costs, where it comes f
 
 This is [europe-energy-economy](https://github.com/ShazMoghaddam/europe-energy-economy), drawn from [this YAML file](examples/europe-energy-economy/bezel-diagram.yml). The bolder line is the main path through the repo. Open **About this diagram** for the same thing in words, with a link to the code behind every arrow.
 
-## Try it
+## Quick start
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+Everything happens on GitHub, so there's nothing to install.
 
-```bash
-git clone https://github.com/ShazMoghaddam/bezel-diagram.git
-cd bezel-diagram
-npm install
-npm run example
-```
+1. **Add an API key.** Make one in your [Anthropic account](https://platform.claude.com/settings/keys). In your repo, go to **Settings > Secrets and variables > Actions** and save it as `ANTHROPIC_API_KEY`.
+2. **Add this file** to your repo as `.github/workflows/draft-diagram.yml`:
 
-That redraws the picture above and updates this README. To draw your own repo, write a `bezel-diagram.yml` and run:
+   ```yaml
+   name: Draft diagram
 
-```bash
-npm run build
-node dist/cli.js draw path/to/bezel-diagram.yml --out path/to/save
-node dist/cli.js check path/to/bezel-diagram.yml --repo path/to/your-repo
-```
+   on:
+     workflow_dispatch: # only when you press the button
 
-- `draw` makes `diagram-light.svg` and `diagram-dark.svg`.
-- `draw --readme path/to/README.md` also puts the picture and the "About this diagram" section in your README.
-- `check` confirms every quote is really in the code. Add `--since main` to list new scripts and workflows that aren't in the diagram too. It can't tell whether an arrow describes the code correctly, so a person still needs to check that.
+   permissions:
+     contents: write # to push the new branch
 
-### Put it in your README
+   jobs:
+     draft:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: ShazMoghaddam/bezel-diagram/draft@v0.1.0
+           with:
+             api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+   ```
 
-Add these two lines where the diagram should go:
+3. **Press the button.** Go to **Actions > Draft diagram > Run workflow**. The draft and its pictures go on a new branch, with a link to open the pull request.
+4. **Check every arrow** against the code, fix anything that's wrong in `bezel-diagram.yml`, then merge.
+5. **Show it in your README** and [keep it up to date](#keep-it-up-to-date). That part is free and uses no AI.
+
+Rather not use AI? [Write the YAML file](#the-yaml-file) yourself. Everything else works the same.
+
+## What the proof means
+
+Every arrow has a short quote from your code, and the tool confirms that quote is really there.
+
+**A quote proves the code is real. It doesn't prove the arrow is right.** In one of our tests, a draft had an arrow pointing the wrong way, with a real quote behind it. So a person needs to read each arrow and its quote before you rely on a diagram. When you have, add the date as `last-checked` and it will show on the card.
+
+## AI drafts
+
+### Which model to use
+
+| Model | Best for | Cost per draft in our tests |
+|---|---|---|
+| `claude-haiku-5-5` (default) | Most repos | About 1 cent |
+| `claude-sonnet-5-6` | Bigger repos, or ones with several parts | 22 to 26 cents |
+| `claude-opus-5-6` | Rarely worth it: no clear gain over Sonnet | About 40 cents |
+
+This comes from 14 drafts of three repos, each read against the code. Haiku did well on two small ones. On a bigger repo with JavaScript and Python parts, Sonnet joined the parts up better and Haiku got one arrow wrong. Costs are in US dollars, from December 2026.
+
+To change the model, add `model: claude-sonnet-5-6` under `api-key`.
+
+### What gets sent to Anthropic
+
+- **Your README, workflows and main code files,** plus the names of your other files. It starts with whatever runs first and the files that many others use. In folders full of similar files, it may only read a couple.
+- **Never files that look like they hold secrets.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
+- **You can see the list first,** without sending anything. [On your computer](#use-it-on-your-computer), run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
+
+### Good to know about drafts
+
+- **There's a limit on each one.** A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
+- **It never overwrites a diagram you already have.** Arrows without real proof are left out.
+
+| Setting | Default | What it's for |
+|---|---|---|
+| `api-key` | | Your Anthropic API key. Always use a secret |
+| `model` | `claude-haiku-5-5` | [Which model to use](#which-model-to-use) |
+| `branch` | `draft-diagram` | The new branch |
+| `file` | `bezel-diagram.yml` | Where to save the YAML file |
+| `pictures` | `docs` | The folder for the pictures |
+
+## Keep it up to date
+
+First, add these two lines to your README where the diagram should go:
 
 ```html
 <!-- bezel-diagram:start -->
 <!-- bezel-diagram:end -->
 ```
 
-Then run `draw` with `--readme`. Only the part between the two lines changes, and it's rewritten each time, so make your edits in the YAML file instead.
+Only the part between them changes, and it's rewritten each time, so make your edits in the YAML file instead.
 
-## Let AI write the first draft
-
-Add this file to your repo as `.github/workflows/draft-diagram.yml`, and an [Anthropic API key](https://platform.claude.com/settings/keys) called `ANTHROPIC_API_KEY` under **Settings > Secrets and variables > Actions**:
-
-```yaml
-name: Draft diagram
-
-on:
-  workflow_dispatch: # only when you press the button
-
-permissions:
-  contents: write # to push the new branch
-
-jobs:
-  draft:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: ShazMoghaddam/bezel-diagram/draft@main # use a release once there is one
-        with:
-          api-key: ${{ secrets.ANTHROPIC_API_KEY }}
-```
-
-Then go to **Actions > Draft diagram > Run workflow**. The draft and its pictures go on a new branch, with a link to open the pull request.
-
-- **You still need to check it.** Every quote is confirmed to be in the code, and arrows without one are left out. That doesn't prove an arrow is true, and the AI can miss things.
-- **Drafting sends code to Anthropic.** It sends your README, workflows, main code files and the names of your other files. To see which ones, without sending anything, run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
-- **Files that look like they hold secrets are never sent.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
-- **It reads the most useful files first.** That's your README, workflows, whatever starts things and the files that many others use. In folders full of similar files, it may only read a couple.
-- **It costs a little.** Anthropic charges your API key for each draft. In our test on [one repo](examples/europe-energy-economy), a draft cost about 1 cent with the default model, 26 cents with Sonnet 5.6 and 40 cents with Opus 5.6. A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
-- **It never overwrites a diagram you already have.** Redraws and warnings don't use AI.
-
-| Setting | Default | What it's for |
-|---|---|---|
-| `api-key` | | Your Anthropic API key. Always use a secret |
-| `model` | `claude-haiku-5-5` | The Anthropic model. `claude-sonnet-5-6` and `claude-opus-5-6` tend to add more detail, but cost more |
-| `branch` | `draft-diagram` | The new branch |
-| `file` | `bezel-diagram.yml` | Where to save the YAML file |
-| `pictures` | `docs` | The folder for the pictures |
-
-## Keep it up to date with the GitHub Action
-
-Add this file to your repo as `.github/workflows/diagram.yml`:
+Then add this file to your repo as `.github/workflows/diagram.yml`:
 
 ```yaml
 name: Diagram
@@ -150,10 +163,10 @@ jobs:
   diagram:
     runs-on: ubuntu-latest
     steps:
-      - uses: ShazMoghaddam/bezel-diagram@main # use a release once there is one
+      - uses: ShazMoghaddam/bezel-diagram@v0.1.0
 ```
 
-It does two things on each pull request:
+Put both changes in one pull request, and your diagram will appear in the README there. After that, it does two things on each pull request:
 
 - **Redraws.** If you've changed the YAML, it draws the new pictures, updates your README and commits them to the same pull request. It never commits to your main branch.
 - **Warns.** It checks every quote and looks for new scripts and workflows that aren't in the diagram. If something needs a look, it leaves one comment and keeps that comment up to date. It never stops you merging.
@@ -231,6 +244,29 @@ Shape says what a thing is. Colour only says which group it's in.
 - **Wide diagrams get stacked.** Above about 1,000 pixels, vertical diagrams put groups under each other, so text stays readable in a README. A few very wide groups can still go over.
 - **Quotes ignore spacing.** Reformatting your code won't break them.
 
+## Use it on your computer
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```bash
+git clone https://github.com/ShazMoghaddam/bezel-diagram.git
+cd bezel-diagram
+npm install
+npm run build
+```
+
+Then, for your own repo:
+
+```bash
+node dist/cli.js draw path/to/bezel-diagram.yml --out path/to/save
+node dist/cli.js check path/to/bezel-diagram.yml --repo path/to/your-repo
+```
+
+- `draw` makes `diagram-light.svg` and `diagram-dark.svg`. Add `--readme path/to/README.md` to update your README too. It needs the [two marker lines](#keep-it-up-to-date).
+- `check` confirms every quote is really in the code. Add `--since main` to list new scripts and workflows that aren't in the diagram.
+- `draft` writes a first draft with AI. It needs `ANTHROPIC_API_KEY` set on your computer.
+- `--help` lists every option.
+
 ## How it works
 
 <picture>
@@ -255,6 +291,10 @@ The same file always gives the same picture. Drawing and checking happen on your
 
 - Layout by [elkjs](https://github.com/kieler/elkjs), the JavaScript version of the Eclipse Layout Kernel: EPL-2.0.
 - [Figtree](https://github.com/erikdkennedy/figtree) and [IBM Plex Mono](https://github.com/IBM/plex), built into each picture: SIL Open Font License. The licences are in [`fonts/`](fonts).
+
+## Contributing and security
+
+Ideas, bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md). Changes are listed in the [changelog](CHANGELOG.md).
 
 ## Licence
 

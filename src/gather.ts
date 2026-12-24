@@ -66,9 +66,10 @@ const EXTRAS_FROM = 0.5;
 
 /**
  * Sorts code by how much it's likely to explain:
- * 1. what starts things, what many files use, and the best couple of files from each folder
- * 2. other files that something uses
- * 3. extras: files nothing seems to use, beyond that first couple, and side folders
+ * 1. what starts things, and what many files use
+ * 2. the best couple of files from each folder
+ * 3. other files that something uses
+ * 4. extras: files nothing seems to use, beyond that first couple, and side folders
  */
 function sortCode(files: SourceFile[]): { main: SourceFile[]; extras: SourceFile[] } {
   const uses = countUses(files);
@@ -82,14 +83,15 @@ function sortCode(files: SourceFile[]): { main: SourceFile[]; extras: SourceFile
   for (const file of best) folders.set(dirname(file.path), [...(folders.get(dirname(file.path)) ?? []), file]);
 
   const level = (file: SourceFile, place: number) => {
-    if (SIDE_FOLDER.test(dirname(file.path))) return 4;
-    if (place < FROM_EACH_FOLDER || starts(file) || usesOf(file) >= MANY_USES) return 1;
-    return usesOf(file) > 0 ? 2 : 3;
+    if (SIDE_FOLDER.test(dirname(file.path))) return 5;
+    if (starts(file) || usesOf(file) >= MANY_USES) return 1;
+    if (place < FROM_EACH_FOLDER) return 2;
+    return usesOf(file) > 0 ? 3 : 4;
   };
   const depth = (folder: string) => (folder === "." ? 0 : folder.split("/").length);
   const queues = [...folders].sort(([a], [b]) => depth(a) - depth(b) || (a < b ? -1 : 1)).map(([, queue]) => queue);
   const at = (wanted: number) => takeTurns(queues.map((queue) => queue.filter((file, place) => level(file, place) === wanted)));
-  return { main: [...at(1), ...at(2)], extras: [...at(3), ...at(4)] };
+  return { main: [...at(1), ...at(2), ...at(3)], extras: [...at(4), ...at(5)] };
 }
 
 /** One from each folder at a time, so one big folder can't use up all the room. */
