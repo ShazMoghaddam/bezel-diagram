@@ -5,9 +5,9 @@
 
 **Turn a repo into one clear diagram of how it fits together, with proof from the code behind every arrow.**
 
-You describe the repo in a small YAML file. Bezel Diagram checks it, draws the picture in light and dark, and can keep your README up to date with both the picture and the proof.
+You describe the repo in a small YAML file, or let AI write the first draft for you to check. Bezel Diagram checks it, draws the picture in light and dark, and can keep your README up to date with both the picture and the proof.
 
-> **Early days.** The first release, v0.1, is on its way. It will add AI-written first drafts.
+> **Early days.** The first release, v0.1, is on its way.
 
 <!-- bezel-diagram:start -->
 <!-- Written by Bezel Diagram. Change bezel-diagram.yml instead of this part, or your edits will be lost. -->
@@ -92,6 +92,44 @@ Add these two lines where the diagram should go:
 ```
 
 Then run `draw` with `--readme`. Only the part between the two lines changes, and it's rewritten each time, so make your edits in the YAML file instead.
+
+## Let AI write the first draft
+
+Add this file to your repo as `.github/workflows/draft-diagram.yml`, and an [Anthropic API key](https://platform.claude.com/settings/keys) called `ANTHROPIC_API_KEY` under **Settings > Secrets and variables > Actions**:
+
+```yaml
+name: Draft diagram
+
+on:
+  workflow_dispatch: # only when you press the button
+
+permissions:
+  contents: write # to push the new branch
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ShazMoghaddam/bezel-diagram/draft@main # use a release once there is one
+        with:
+          api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Then go to **Actions > Draft diagram > Run workflow**. The draft and its pictures go on a new branch, with a link to open the pull request.
+
+- **You still need to check it.** Every quote is confirmed to be in the code, and arrows without one are left out. That doesn't prove an arrow is true, and the AI can miss things.
+- **Drafting sends code to Anthropic.** It sends your README, workflows, main code files and the names of your other files. To see exactly which ones, without sending anything, run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
+- **Files that look like they hold secrets are never sent.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
+- **It costs a little.** Anthropic charges your API key for each draft. A draft reads up to about 90,000 tokens, plus one more go if something needs fixing. Set a monthly spending limit on your Anthropic account too.
+- **It never overwrites a diagram you already have.** Redraws and warnings don't use AI.
+
+| Setting | Default | What it's for |
+|---|---|---|
+| `api-key` | | Your Anthropic API key. Always use a secret |
+| `model` | `claude-sonnet-5-6` | The Anthropic model |
+| `branch` | `draft-diagram` | The new branch |
+| `file` | `bezel-diagram.yml` | Where to save the YAML file |
+| `pictures` | `docs` | The folder for the pictures |
 
 ## Keep it up to date with the GitHub Action
 
@@ -208,9 +246,9 @@ The code runs in four steps, one file each:
 3. [`layout.ts`](src/layout.ts) decides where everything goes.
 4. [`draw.ts`](src/draw.ts) turns that into an SVG, with the card from [`card.ts`](src/card.ts).
 
-[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
+[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. For a first draft, [`gather.ts`](src/gather.ts) chooses the files, [`prompt.ts`](src/prompt.ts) holds what we ask the AI, and [`draft.ts`](src/draft.ts) checks its answer. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
 
-The same file always gives the same picture. Nothing is sent anywhere.
+The same file always gives the same picture. Drawing and checking happen on your own computer or in your own workflow, and only drafting sends anything out.
 
 ## Credits
 

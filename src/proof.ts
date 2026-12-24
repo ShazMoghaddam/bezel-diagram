@@ -17,6 +17,15 @@ function findInRepo(root: string, path: string): string | undefined {
   return real === root || real.startsWith(root.endsWith(sep) ? root : root + sep) ? real : undefined;
 }
 
+/** Whether a path is really in the repo. */
+export const isInRepo = (repoFolder: string, path: string) => findInRepo(realpathSync(repoFolder), path) !== undefined;
+
+/** Whether a quote is really in a file. */
+export function hasQuote(repoFolder: string, path: string, quote: string): boolean {
+  const file = findInRepo(realpathSync(repoFolder), path);
+  return file !== undefined && statSync(file).isFile() && squash(readFileSync(file, "utf8")).includes(squash(quote));
+}
+
 export function checkProof(diagram: Diagram, repoFolder: string): Problem[] {
   const root = realpathSync(repoFolder);
   const problems: Problem[] = [];
@@ -34,7 +43,7 @@ export function checkProof(diagram: Diagram, repoFolder: string): Problem[] {
     const file = findInRepo(root, proof.file);
     if (!file || !statSync(file).isFile()) {
       problems.push({ message: `${arrow}: ${proof.file} isn't a file in the repo.` });
-    } else if (!squash(readFileSync(file, "utf8")).includes(squash(proof.text))) {
+    } else if (!hasQuote(root, proof.file, proof.text)) {
       problems.push({ message: `${arrow}: the quote isn't in ${proof.file} any more.` });
     }
   }
