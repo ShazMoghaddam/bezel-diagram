@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readDiagram } from "../src/read.js";
-import { COMMENT_MARKER, type Findings, filesAddedSince, notInDiagram, textSizeInReadme, writeComment } from "../src/review.js";
+import { COMMENT_MARKER, type Findings, filesAddedSince, newFiles, notInDiagram, onlyRunsUs, textSizeInReadme, writeComment } from "../src/review.js";
 import { SMALL } from "./helpers.js";
 
 const nothing: Findings = { mistakes: [], outOfDate: [], missing: [] };
@@ -12,9 +12,9 @@ const nothing: Findings = { mistakes: [], outOfDate: [], missing: [] };
 describe("what's new", () => {
   let repo: string;
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@t.t", ...args]);
-  const add = (file: string) => {
+  const add = (file: string, text = `${file}\n`) => {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
-    writeFileSync(join(repo, file), `${file}\n`);
+    writeFileSync(join(repo, file), text);
   };
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), "bezel-diagram-"));
@@ -34,9 +34,33 @@ describe("what's new", () => {
     expect(filesAddedSince(repo, "main")).toEqual(["new name.py"]);
   });
 
+  it("doesn't warn about our own workflow, only other new ones", () => {
+    add(".github/workflows/diagram.yml", "jobs:\n  a:\n    steps:\n      - uses: ShazMoghaddam/bezel-diagram@v0.1.0\n");
+    add(".github/workflows/nightly.yml", "jobs:\n  a:\n    steps:\n      - run: python sync.py\n");
+    git("add", ".");
+    git("commit", "-qm", "second");
+    expect(newFiles(readDiagram(SMALL), repo, "main")).toEqual([".github/workflows/nightly.yml"]);
+  });
+
   it("won't treat a branch name as a git option", () => {
     expect(() => filesAddedSince(repo, "--output=oops")).toThrow();
   });
+});
+
+describe("spotting our own workflows", () => {
+  const steps = (...lines: string[]) => onlyRunsUs(`jobs:\n  a:\n    steps:\n${lines.map((line) => `      - ${line}\n`).join("")}`);
+  it.each([
+    ["the action", ["uses: ShazMoghaddam/bezel-diagram@v0.1.0"]],
+    ["the draft, in quotes", ['uses: "ShazMoghaddam/bezel-diagram/draft@main" # comment']],
+    ["a checkout first", ["uses: actions/checkout@v7", "uses: ShazMoghaddam/bezel-diagram@v1"]],
+    ["a named step", ["name: Draw\n        uses: ShazMoghaddam/bezel-diagram@v1"]],
+  ])("knows %s", (_, lines) => expect(steps(...lines)).toBe(true));
+  it.each([
+    ["one that also runs something", ["uses: ShazMoghaddam/bezel-diagram@v1", "run: npm run deploy"]],
+    ["one that also uses another action", ["uses: ShazMoghaddam/bezel-diagram@v1", "uses: actions/deploy-pages@v5"]],
+    ["a different tool with a similar name", ["uses: someone/bezel-diagram@v1"]],
+    ["one that only checks out", ["uses: actions/checkout@v7"]],
+  ])("still warns about %s", (_, lines) => expect(steps(...lines)).toBe(false));
 });
 
 describe("what's worth a box", () => {
