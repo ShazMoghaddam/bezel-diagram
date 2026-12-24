@@ -104,8 +104,9 @@ describe("choosing what the AI reads", () => {
   });
 
   it("only reads the start of a very long file", () => {
-    add({ "long.py": "x".repeat(50_000), "main.py": "y".repeat(50_000) });
-    const { text } = choose();
+    add({ "long.py": "x".repeat(50_000), "main.py": "y".repeat(50_000), "README.md": "z".repeat(50_000) });
+    const { text } = choose(200_000);
+    expect(text.match(/z{100,}/)?.[0]).toHaveLength(30_000);
     expect(text.match(/x{100,}/)?.[0]).toHaveLength(25_000);
     expect(text.match(/y{100,}/)?.[0]).toHaveLength(50_000);
   });

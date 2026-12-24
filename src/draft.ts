@@ -27,6 +27,13 @@ const shorten = (text: string, most: number) => {
   return line.length <= most ? line : `${line.slice(0, most - 1).trimEnd()}…`;
 };
 
+/** Shortens a list by leaving out whole items, so it never ends halfway through a word. */
+const shortenList = (text: string, most: number) => {
+  const items = text.split(",").map((item) => item.trim()).filter(Boolean);
+  while (items.length > 1 && items.join(", ").length > most) items.pop();
+  return shorten(items.join(", "), most);
+};
+
 export interface Tidied {
   diagram?: Diagram;
   /** What was wrong, in words that make sense to both the AI and a person. */
@@ -90,7 +97,7 @@ export function tidy(answer: Answer, repoFolder: string, link: string): Tidied {
   for (const id of [...groups.keys()]) if (![...boxes.values()].some(({ group }) => group === id)) groups.delete(id);
   if (arrows.length === 0) return { problems: [...problems, "No arrow had proof."] };
 
-  const [about, builtWith] = [shorten(answer.about, 160), shorten(answer.builtWith, 40)];
+  const [about, builtWith] = [shorten(answer.about, 160), shortenList(answer.builtWith, 40)];
   const diagram: Diagram = {
     repo: { name: shorten(answer.name, 60) || "This repo", link, ...(about ? { about } : {}), ...(builtWith ? { "built-with": builtWith } : {}) },
     direction: "vertical",
@@ -134,15 +141,26 @@ export interface Draft {
   usage: Usage;
 }
 
-/** Reads as much as fits, using the real token count rather than a guess. */
+/**
+ * Reads as much as fits, using the real token count rather than a guess. When it's too much, files are dropped from
+ * the end, so what's sent is never more than what `draft --list` shows.
+ */
 export async function gatherToFit(repoFolder: string, count: (text: string) => Promise<number>): Promise<Gathered> {
-  let room = MOST_LETTERS;
+  let gathered = gather(repoFolder, MOST_LETTERS);
   for (;;) {
-    const gathered = gather(repoFolder, room);
-    const tokens = await count(describeRepo(gathered));
+    const text = describeRepo(gathered);
+    const tokens = await count(text);
     if (tokens <= MOST_TOKENS) return gathered;
     if (gathered.read.length === 0) throw new Error("This repo has too many files to draft.");
-    room = Math.floor(Math.min(room * 0.9, (room * MOST_TOKENS * 0.97) / tokens));
+    let extra = text.length * (1 - (MOST_TOKENS * 0.98) / tokens);
+    const read = [...gathered.read];
+    const dropped: string[] = [];
+    while (extra > 0 && read.length > 0) {
+      const file = read.pop() as Gathered["read"][number];
+      dropped.unshift(file.path);
+      extra -= file.text.length;
+    }
+    gathered = { ...gathered, read, notRead: [...dropped, ...gathered.notRead] };
   }
 }
 

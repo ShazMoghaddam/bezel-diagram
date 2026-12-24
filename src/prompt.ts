@@ -26,11 +26,14 @@ Arrows
 - Every arrow needs proof: the path of a file you were shown, and a short quote copied exactly from it, on one line.
 - Choose the line that does the thing, such as the line that saves the file or runs the command. An import or a comment is weaker proof.
 - Follow the code, not the names. Before saying where something is saved, find the line that saves it and work out the real folder.
+- Say the main thing that passes between two boxes, not a side detail. For a shop, "sends orders" says more than "shares a date format".
+- Connect the parts. If one box uses, builds, tests or publishes another, look for the line that shows it.
 - If you can't find proof, leave the arrow out. A missing arrow is better than a wrong one.
 - Every box needs at least one arrow, and there can only be one arrow from one box to another.
 
 The main path
 - Set main to true on the arrows of the single most important route through the repo.
+- It should show what the repo is for: from what goes in, through the code that does the work, to what people get. Testing and releasing are only the main path if that's the repo's whole purpose.
 - It must be one unbroken line from start to finish, without splitting.
 
 Limits
