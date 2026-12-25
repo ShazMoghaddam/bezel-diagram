@@ -32,6 +32,7 @@ file      The YAML file. Default: bezel-diagram.yml
 --notes   Where to save notes for whoever checks the draft
 --list    Only list the files that would be sent. Nothing is sent and it costs nothing
 --comment Where to save the comment. Always saved, even when there's nothing to warn about
+--version Show which version this is
 `;
 
 function report(heading: string, problems: Problem[]): number {
@@ -145,10 +146,14 @@ async function run(): Promise<number> {
   const text = { type: "string" } as const;
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { out: text, readme: text, repo: text, since: text, comment: text, link: text, model: text, notes: text, list: { type: "boolean" }, help: { type: "boolean", short: "h" } },
+    options: { out: text, readme: text, repo: text, since: text, comment: text, link: text, model: text, notes: text, list: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } },
   });
-  const { help, ...options } = values;
+  const { help, version, ...options } = values;
   const [command, file = "bezel-diagram.yml", ...rest] = positionals;
+  if (version) {
+    console.log((JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version);
+    return 0;
+  }
   if (help || !command) {
     console.log(HELP);
     return 0;

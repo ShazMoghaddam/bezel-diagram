@@ -1,0 +1,56 @@
+name: Release
+
+# Publishes to npm when a GitHub release is published. There's no npm token to store or leak: npm trusts this
+# workflow directly (trusted publishing) and adds a statement linking the package to this exact build.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # lets npm confirm it's really this workflow
+    steps:
+      # A release event checks out the release's tag.
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # comes with npm 11, which trusted publishing needs
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # every file is fetched fresh for a release
+
+      - name: Check the tag matches the version
+        run: |
+          version="v$(node -p "require('./package.json').version")"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The release tag is $GITHUB_REF_NAME but package.json says $version."
+            exit 1
+          fi
+
+      # npm never accepts the same version twice. The first version had to be published by hand, and this also
+      # makes it safe to run a release again.
+      - name: See if this version is already on npm
+        id: npm
+        run: |
+          package="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if [ -n "$(npm view "$package" version 2>/dev/null)" ]; then
+            echo "::notice::$package is already on npm, so there's nothing to publish."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.npm.outputs.published != 'true'
+        run: npm ci && npm run build
+      # This runs the full check first.
+      - if: steps.npm.outputs.published != 'true'
+        run: npm publish

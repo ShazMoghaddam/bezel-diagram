@@ -2,7 +2,7 @@
  * Step 1 of 4: read the YAML file and check it for mistakes.
  * Every problem says what's wrong, how to fix it and which line it's on.
  */
-import { type Document, LineCounter, isMap, isNode, isScalar, parseDocument } from "yaml";
+import { type Document, LineCounter, type YAMLParseError, isMap, isNode, isScalar, parseDocument } from "yaml";
 import { z } from "zod";
 import { GROUP_COLOURS } from "./theme.js";
 
@@ -170,19 +170,34 @@ function crossCheck(diagram: Diagram, lineOf: (path: Path) => number | undefined
   return problems;
 }
 
+/** The YAML reader's own messages are written for programmers, so the common ones get a plainer version. */
+function explainYaml({ code, message }: YAMLParseError): string {
+  switch (code) {
+    case "TAB_AS_INDENT":
+      return "This line starts with a tab. Use spaces instead.";
+    case "BLOCK_AS_IMPLICIT_KEY":
+    case "MULTILINE_IMPLICIT_KEY":
+    case "BAD_INDENT":
+      return "This line doesn't fit with the ones around it. Check its spacing, and put quotes around any text that has a colon followed by a space.";
+    case "MISSING_CHAR":
+      return "Something isn't closed here or just above. Look for a missing quote or colon.";
+    case "DUPLICATE_KEY":
+      return "This is here twice. Keep one.";
+    case "BAD_SCALAR_START":
+      return "Text can't start with this character. Put quotes around the text.";
+    default:
+      return `This isn't valid YAML. ${message.split("\n")[0]?.replace(/ at line \d+, column \d+:?$/, "")}`;
+  }
+}
+
 /** Turns YAML text into a diagram, or throws a DiagramError listing everything that's wrong. */
 export function readDiagram(source: string): Diagram {
   const lines = new LineCounter();
   // maxAliasCount stops a tiny file from expanding into an enormous one.
   const doc = parseDocument(source, { lineCounter: lines });
-  if (doc.errors.length > 0) {
-    throw new DiagramError(
-      doc.errors.map((error) => ({
-        message: `This isn't valid YAML. ${error.message.split("\n")[0]?.replace(/ at line \d+, column \d+:?$/, "")}`,
-        line: error.linePos?.[0].line,
-      })),
-    );
-  }
+  // One slip can make every line after it look wrong too, so only the first is worth showing.
+  const [first] = [...doc.errors].sort((a, b) => a.pos[0] - b.pos[0]);
+  if (first) throw new DiagramError([{ message: explainYaml(first), line: first.linePos?.[0].line }]);
 
   const lineOf = lineFinder(doc, lines);
   const result = diagramSchema.safeParse(doc.toJS({ maxAliasCount: 50 }), { reportInput: true });
