@@ -57,4 +57,6 @@ Then read every arrow against the code. The computer can only tell that a quote 
 1. Change the version in `package.json` and `package-lock.json`, and the version after each `@` in the README's workflows.
 2. Move the **Unreleased** notes in `CHANGELOG.md` under the new version, with the date.
 3. Merge the pull request once the checks pass.
-4. Create a GitHub release from `main` with a new tag such as `v0.1.0`, using the changelog notes.
+4. Create a GitHub release from `main` with a new tag such as `v0.1.1`, using the changelog notes.
+
+The **Release** workflow then publishes that version to npm. npm trusts the workflow directly ([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there's no token to keep.

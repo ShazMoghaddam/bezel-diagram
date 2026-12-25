@@ -36,10 +36,23 @@ describe("reading the YAML", () => {
     ["a name that's too long", ["name: Start", `name: ${"long ".repeat(10)}`], "32 characters or fewer"],
     ["a link that isn't https", ["https://", "javascript:"], "starting with https://"],
     ["a date that doesn't exist", ["groups:", "  last-checked: 2026-02-30\ngroups:"], "Use a real date, written like 2026-12-31"],
-    ["broken YAML", ["groups:", "groups: ["], "isn't valid YAML"],
+    ["a missing quote", ["label: runs it", 'label: "runs it'], "Look for a missing quote or colon"],
+    ["a colon that needs quotes", ["text: npm start", "text: run: npm start"], "put quotes around any text that has a colon"],
+    ["a line that's out of place", ["    name: Start", "   name: Start"], "Check its spacing"],
+    ["a tab", ["    name: Start", "\tname: Start"], "Use spaces instead"],
+    ["text that starts with a symbol", ["text: npm start", "text: @npm start"], "Put quotes around the text"],
+    ["the same setting twice", ["    label: runs it", "    label: runs it\n    label: starts it"], "Keep one"],
   ])("explains %s", (_, [from, to], message) => {
     expect(SMALL).toContain(from);
     expect(problemsIn(SMALL.replace(from as string, to as string))).toContain(message);
+  });
+
+  it("shows one problem for one slip in the YAML, not every line after it", () => {
+    for (const slip of ["   name: Start", "\tname: Start"]) {
+      const problems = problemsIn(SMALL.replace("    name: Start", slip));
+      expect(problems.split("\n")).toHaveLength(1);
+      expect(problems).toMatch(/^Line \d+: /);
+    }
   });
 
   it.each(["../secret", "/etc/passwd", "src/../../secret", "C:/secret", "src\\start.ts"])("refuses the path %s", (path) => {

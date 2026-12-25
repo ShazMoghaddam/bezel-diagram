@@ -84,7 +84,7 @@ arrows:
     label: run it
     proof:
       file: README.md
-      text: node dist/cli.js draw
+      text: npx bezel-diagram draw
   - from: action
     to: cli
     label: runs review

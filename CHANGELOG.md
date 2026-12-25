@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
+### Added
+
+- Bezel Diagram is on npm, so `npx bezel-diagram` runs it with nothing to install. Each GitHub release publishes the new version.
+- `--version` shows which version you're using.
+
+### Fixed
+
+- One slip in the YAML now shows one problem. A single wrong space or missing quote could print an error for every line after it.
+- Common YAML slips are explained in plain English, with how to fix them.
+
 ## [0.1.0] - 2026-12-24
 
 The first release.
@@ -27,5 +39,6 @@ The first release.
 - Arrows can loop back, and the main path always flows forwards.
 - A first example, [europe-energy-economy](examples/europe-energy-economy), checked against the real code.
 
-[Unreleased]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ShazMoghaddam/bezel-diagram/releases/tag/v0.1.0

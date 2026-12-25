@@ -6,6 +6,7 @@
 # Bezel Diagram
 
 [![Checks](https://github.com/ShazMoghaddam/bezel-diagram/actions/workflows/checks.yml/badge.svg)](https://github.com/ShazMoghaddam/bezel-diagram/actions/workflows/checks.yml)
+[![npm](https://img.shields.io/npm/v/bezel-diagram?color=4C8DFF)](https://www.npmjs.com/package/bezel-diagram)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
 **Turn a repo into one clear diagram of how it fits together, with proof from the code behind every arrow.**
@@ -86,7 +87,7 @@ Everything happens on GitHub, so there's nothing to install.
      draft:
        runs-on: ubuntu-latest
        steps:
-         - uses: ShazMoghaddam/bezel-diagram/draft@v0.1.0
+         - uses: ShazMoghaddam/bezel-diagram/draft@v0.1.1
            with:
              api-key: ${{ secrets.ANTHROPIC_API_KEY }}
    ```
@@ -121,7 +122,7 @@ To change the model, add `model: claude-sonnet-5-6` under `api-key`.
 
 - **Your README, workflows and main code files,** plus the names of your other files. It starts with whatever runs first and the files that many others use. In folders full of similar files, it may only read a couple.
 - **Never files that look like they hold secrets.** That covers names like `.env` and common kinds of key inside files. It can't catch everything, so don't keep secrets in your repo.
-- **You can see the list first,** without sending anything. [On your computer](#use-it-on-your-computer), run `node dist/cli.js draft --repo path/to/your-repo --list`. Think about this before drafting a private repo.
+- **You can see the list first,** without sending anything. [On your computer](#use-it-on-your-computer), run `npx bezel-diagram draft --list` in the repo's folder. Think about this before drafting a private repo.
 
 ### Good to know about drafts
 
@@ -163,7 +164,7 @@ jobs:
   diagram:
     runs-on: ubuntu-latest
     steps:
-      - uses: ShazMoghaddam/bezel-diagram@v0.1.0
+      - uses: ShazMoghaddam/bezel-diagram@v0.1.1
 ```
 
 Put both changes in one pull request, and your diagram will appear in the README there. After that, it does two things on each pull request:
@@ -246,26 +247,19 @@ Shape says what a thing is. Colour only says which group it's in.
 
 ## Use it on your computer
 
-You need [Node.js](https://nodejs.org/) 22 or newer.
+You need [Node.js](https://nodejs.org/) 22 or newer. There's nothing else to install. In your repo's folder, with your `bezel-diagram.yml` in it, run:
 
 ```bash
-git clone https://github.com/ShazMoghaddam/bezel-diagram.git
-cd bezel-diagram
-npm install
-npm run build
+npx bezel-diagram check
+npx bezel-diagram draw --out docs
 ```
 
-Then, for your own repo:
+The first time, npm asks if it can download Bezel Diagram. Press Enter to say yes.
 
-```bash
-node dist/cli.js draw path/to/bezel-diagram.yml --out path/to/save
-node dist/cli.js check path/to/bezel-diagram.yml --repo path/to/your-repo
-```
-
-- `draw` makes `diagram-light.svg` and `diagram-dark.svg`. Add `--readme path/to/README.md` to update your README too. It needs the [two marker lines](#keep-it-up-to-date).
+- `draw` makes `diagram-light.svg` and `diagram-dark.svg`. Add `--readme README.md` to update your README too. It needs the [two marker lines](#keep-it-up-to-date).
 - `check` confirms every quote is really in the code. Add `--since main` to list new scripts and workflows that aren't in the diagram.
 - `draft` writes a first draft with AI. It needs `ANTHROPIC_API_KEY` set on your computer.
-- `--help` lists every option.
+- `--help` lists every option, including how to use a file or repo in another folder.
 
 ## How it works
 
