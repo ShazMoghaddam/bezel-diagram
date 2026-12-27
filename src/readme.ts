@@ -99,8 +99,9 @@ export interface Place {
   heading?: string;
 }
 
-/** The best place for a new diagram: after the introduction, just above the first section. Code blocks are skipped. */
-export function findPlace(readme: string): Place {
+/** Everywhere a new diagram could go: above each section, then at the end. Headings in code blocks don't count. */
+export function findPlaces(readme: string): Place[] {
+  const places: Place[] = [];
   let fence = "";
   let at = 0;
   for (const line of readme.split("\n")) {
@@ -108,10 +109,18 @@ export function findPlace(readme: string): Place {
     if (fence) {
       if (ticks?.startsWith(fence) && line.trim() === ticks) fence = "";
     } else if (ticks) fence = ticks;
-    else if (/^##\s+\S/.test(line)) return { at, heading: line.replace(/^##\s+/, "").replace(/\s+#*\s*$/, "") };
+    else if (/^##\s+\S/.test(line)) places.push({ at, heading: line.replace(/^##\s+/, "").replace(/\s+#*\s*$/, "") });
     at += line.length + 1;
   }
-  return { at: readme.length };
+  return [...places, { at: readme.length }];
+}
+
+/** Sections about how the code fits together, where readers would expect a diagram. */
+const ABOUT_THE_CODE = /\b(?:how it works|architecture|(?:project|repo|repository|code|folder|file) (?:layout|structure)|structure|under the hood|what's inside)\b/i;
+
+/** Which place to suggest: by a section about the code if there is one, or else above the first section. */
+export function suggestPlace(places: Place[]): number {
+  return Math.max(0, places.findIndex(({ heading }) => heading !== undefined && ABOUT_THE_CODE.test(heading)));
 }
 
 /** Adds the two marker lines, with an empty line on each side. */

@@ -79,7 +79,7 @@ It asks a few questions, then does the setup for you:
 
 1. **Writes a first draft with AI.** It shows which files it would send to Anthropic and the most it could cost, and waits for your yes. If there's no API key on your computer, you can paste one. It's used once and never saved.
 2. **Draws the pictures** in `docs/`, in light and dark.
-3. **Offers to add the diagram to your README,** just above the first section.
+3. **Offers to add the diagram to your README.** It lists your sections and you choose where it goes.
 4. **Offers to add a workflow** that [keeps it up to date](#keep-it-up-to-date). That part is free and uses no AI.
 
 Then **check every arrow** against the code, fix anything that's wrong in `bezel-diagram.yml`, and commit it on a new branch. `init` never commits anything itself, and never replaces a diagram or workflow you already have.

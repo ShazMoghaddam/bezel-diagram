@@ -37,5 +37,13 @@ export const terminal: Talk = {
       console.log("Please type y or n.");
     }
   },
+  async number(question, most, suggested) {
+    for (;;) {
+      const answer = await ask(`${question}, or press Enter for ${suggested}: `);
+      if (!answer) return suggested;
+      if (/^\d{1,4}$/.test(answer) && Number(answer) <= most) return Number(answer);
+      console.log(`Please type a number from 0 to ${most}.`);
+    }
+  },
   hidden: (question) => ask(question, true),
 };

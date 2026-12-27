@@ -7,7 +7,7 @@ import { parse } from "yaml";
 import type { Ai, Answer } from "../src/ai.js";
 import { type Setup, init, mostCost, writeStarter, writeWorkflow } from "../src/init.js";
 import { readDiagram } from "../src/read.js";
-import { END, START, addMarkers, findPlace } from "../src/readme.js";
+import { END, START, addMarkers, findPlaces, suggestPlace } from "../src/readme.js";
 
 const answer: Answer = {
   name: "Small",
@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true }));
 
 /** Runs init, answering its questions in order. */
-async function run(answers: (boolean | string)[], changes: Partial<Setup> = {}) {
+async function run(answers: (boolean | string | number)[], changes: Partial<Setup> = {}) {
   const said: string[] = [];
   const keys: (string | undefined)[] = [];
   const next = (question: string) => {
@@ -55,7 +55,7 @@ async function run(answers: (boolean | string)[], changes: Partial<Setup> = {}) 
     version: "1.2.3",
     hasKey: false,
     connect: (key) => (keys.push(key), ai),
-    talk: { say: (line) => void said.push(line), yes: async (question) => next(question) as boolean, hidden: async (question) => next(question) as string },
+    talk: { say: (line) => void said.push(line), yes: async (question) => next(question) as boolean, number: async (question) => next(question) as number, hidden: async (question) => next(question) as string },
     ...changes,
   };
   await init(setup);
@@ -65,7 +65,7 @@ async function run(answers: (boolean | string)[], changes: Partial<Setup> = {}) 
 
 describe("init", () => {
   it("sets everything up when the answers are yes", async () => {
-    const { said, keys } = await run([true, KEY, true, true]);
+    const { said, keys } = await run([true, KEY, 1, true]);
     expect(keys).toEqual([KEY]);
     expect(readDiagram(text("bezel-diagram.yml")).arrows).toHaveLength(1);
     expect(text("docs/diagram-light.svg")).toContain("<svg");
@@ -76,7 +76,7 @@ describe("init", () => {
   });
 
   it("never saves or repeats the key, and never commits", async () => {
-    const { said } = await run([true, KEY, true, true]);
+    const { said } = await run([true, KEY, 1, true]);
     expect(said).not.toContain(KEY);
     expect(() => execFileSync("grep", ["-r", KEY, root])).toThrow();
     expect(() => execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { stdio: "ignore" })).toThrow();
@@ -91,7 +91,7 @@ describe("init", () => {
   });
 
   it("doesn't ask for a key when there's one on the computer", async () => {
-    const { keys } = await run([true, false, false], { hasKey: true });
+    const { keys } = await run([true, 0, false], { hasKey: true });
     expect(keys).toEqual([undefined]);
   });
 
@@ -108,13 +108,20 @@ describe("init", () => {
     await expect(run([])).rejects.toThrow("src/change-me.py isn't in the repo");
     const filled = text("bezel-diagram.yml").replaceAll("src/change-me.py", "main.py").replace("paste a line of your code here", "print(1)");
     writeFileSync(at("bezel-diagram.yml"), filled);
-    await run([true, true]);
+    await run([1, true]);
     expect(text("bezel-diagram.yml")).toBe(filled);
     expect(text("README.md")).toContain("Main script");
   });
 
+  it("lists every place in the README and uses the one they choose", async () => {
+    const { said } = await run([true, KEY, 2, false]);
+    expect(said).toMatch(/ {2}1\. Above "Use it"\n {2}2\. At the end\n {2}0\. Nowhere/);
+    expect(text("README.md").startsWith(README)).toBe(true);
+    expect(text("README.md").trimEnd().endsWith(END)).toBe(true);
+  });
+
   it("leaves the README alone when they say no, and tells the workflow", async () => {
-    await run([true, KEY, false, true]);
+    await run([true, KEY, 0, true]);
     expect(text("README.md")).toBe(README);
     expect(parse(text(WORKFLOW)).jobs.diagram.steps[0].with).toEqual({ readme: "" });
   });
@@ -134,7 +141,7 @@ describe("init", () => {
   });
 
   it("does nothing when it's already set up", async () => {
-    await run([true, KEY, true, true]);
+    await run([true, KEY, 1, true]);
     const before = text("README.md");
     expect((await run([])).said).toContain("already set up");
     expect(text("README.md")).toBe(before);
@@ -143,7 +150,7 @@ describe("init", () => {
   it("never replaces another workflow or pictures it didn't draw", async () => {
     mkdirSync(at(".github/workflows"), { recursive: true });
     writeFileSync(at(WORKFLOW), "name: Mine");
-    await run([true, KEY, false, true]);
+    await run([true, KEY, 0, true]);
     expect(text(WORKFLOW)).toBe("name: Mine");
     expect(text(".github/workflows/bezel-diagram.yml")).toContain("bezel-diagram@v1.2.3");
 
@@ -152,7 +159,7 @@ describe("init", () => {
   });
 
   it("skips the workflow when the repo isn't on GitHub", async () => {
-    await run([true, KEY, false], { link: "https://gitlab.com/someone/small" });
+    await run([true, KEY, 0], { link: "https://gitlab.com/someone/small" });
     expect(existsSync(at(".github"))).toBe(false);
   });
 
@@ -172,17 +179,22 @@ describe("init", () => {
 });
 
 describe("finding a place in the README", () => {
-  it.each([
-    ["skips headings in code blocks", "# A\n\n```md\n## Not this\n```\n\n## This ##\n", "This"],
-    ["goes at the end when there are no sections", "# A\n\nHello", undefined],
-  ])("%s", (_, readme, heading) => {
-    const place = findPlace(readme);
-    expect(place.heading).toBe(heading);
-    expect(addMarkers(readme, place).replace(/<!-- bezel-diagram:start -->\n<!-- bezel-diagram:end -->\n\n?/, "").trimEnd()).toBe(readme.trimEnd());
+  const headings = (readme: string) => findPlaces(readme).map(({ heading }) => heading);
+
+  it("offers every section and the end, but not headings in code blocks", () => {
+    expect(headings("# A\n\n```md\n## Not this\n```\n\n## This ##\n\n### Nor this\n\n## That\n")).toEqual(["This", "That", undefined]);
+    expect(headings("# A\n\nHello")).toEqual([undefined]);
   });
 
-  it("keeps Windows line endings", () => {
+  it.each([
+    ["a section about the code", "# A\n\n## Play\n\n## Project layout\n\n## Licence\n", 1],
+    ["the first section when none are", "# A\n\n## Play\n\n## Licence\n", 0],
+    ["the end when there are no sections", "# A\n", 0],
+  ])("suggests %s", (_, readme, place) => expect(suggestPlace(findPlaces(readme))).toBe(place));
+
+  it("changes nothing but the new lines, and keeps Windows line endings", () => {
     const readme = "# A\r\n\r\nHi\r\n## B\r\n";
-    expect(addMarkers(readme, findPlace(readme))).toBe(`# A\r\n\r\nHi\r\n\r\n${START}\r\n${END}\r\n\r\n## B\r\n`);
+    const [first] = findPlaces(readme);
+    expect(first && addMarkers(readme, first)).toBe(`# A\r\n\r\nHi\r\n\r\n${START}\r\n${END}\r\n\r\n## B\r\n`);
   });
 });

@@ -11,7 +11,7 @@ import { drawDiagram } from "./draw.js";
 import { gather } from "./gather.js";
 import { checkProof, isInRepo } from "./proof.js";
 import { type Diagram, DiagramError, readDiagram } from "./read.js";
-import { END, MarkerError, START, addMarkers, findPlace, updateReadme, writeSection } from "./readme.js";
+import { END, MarkerError, START, addMarkers, findPlaces, suggestPlace, updateReadme, writeSection } from "./readme.js";
 
 const PICTURES = "docs";
 const LIGHT = `${PICTURES}/diagram-light.svg`;
@@ -25,6 +25,8 @@ export interface Talk {
   say(text: string): void;
   /** Asks until the answer is yes or no. */
   yes(question: string): Promise<boolean>;
+  /** Asks for a number from 0 to the most. Pressing Enter gives the suggested one. */
+  number(question: string, most: number, suggested: number): Promise<number>;
   /** Asks for something that mustn't show on the screen. Empty if they press Enter. */
   hidden(question: string): Promise<string>;
 }
@@ -162,10 +164,13 @@ async function addToReadme(root: string, diagram: Diagram, talk: Talk): Promise<
       return false;
     }
   }
-  const place = findPlace(readme);
-  if (!(await talk.yes(`\nPut the diagram in ${README}, ${place.heading ? `just above "${place.heading}"` : "at the end"}?`))) return false;
+  const places = findPlaces(readme);
+  const list = places.map(({ heading }, index) => `  ${index + 1}. ${heading ? `Above "${heading}"` : "At the end"}`);
+  talk.say(`\nWhere should the diagram go in ${README}?\n${list.join("\n")}\n  0. Nowhere, leave my README alone`);
+  const place = places[(await talk.number("Type a number", places.length, suggestPlace(places) + 1)) - 1];
+  if (!place) return false;
   writeFileSync(path, updateReadme(addMarkers(readme, place), section));
-  talk.say(`Added it to ${README}. To move it, move everything between the two bezel-diagram marker lines, and the lines too.`);
+  talk.say(`Added it to ${README}.`);
   return true;
 }
 

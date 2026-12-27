@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `npx bezel-diagram init` sets up a repo with a few questions. It writes a first draft, draws the pictures, and offers to add the diagram to your README and the workflow that keeps it up to date.
+- `npx bezel-diagram init` sets up a repo with a few questions. It writes a first draft, draws the pictures, puts the diagram where you choose in your README and offers to add the workflow that keeps it up to date.
 - `init` shows which files would be sent and the most a draft could cost before anything is sent. A key you paste in is hidden, used once and never saved.
 - `init` works without AI too. It writes a small YAML file to fill in, then finishes the setup when you run it again.
 
