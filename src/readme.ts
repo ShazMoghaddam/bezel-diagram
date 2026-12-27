@@ -92,6 +92,36 @@ function findMarker(readme: string, marker: string): number[] {
 /** Thrown when the README doesn't have the two marker lines. */
 export class MarkerError extends Error {}
 
+export interface Place {
+  /** Where in the README, counted in letters. */
+  at: number;
+  /** The heading just below it, or undefined at the end of the README. */
+  heading?: string;
+}
+
+/** The best place for a new diagram: after the introduction, just above the first section. Code blocks are skipped. */
+export function findPlace(readme: string): Place {
+  let fence = "";
+  let at = 0;
+  for (const line of readme.split("\n")) {
+    const ticks = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (ticks?.startsWith(fence) && line.trim() === ticks) fence = "";
+    } else if (ticks) fence = ticks;
+    else if (/^##\s+\S/.test(line)) return { at, heading: line.replace(/^##\s+/, "").replace(/\s+#*\s*$/, "") };
+    at += line.length + 1;
+  }
+  return { at: readme.length };
+}
+
+/** Adds the two marker lines, with an empty line on each side. */
+export function addMarkers(readme: string, { at }: Place): string {
+  const lineEnding = readme.includes("\r\n") ? "\r\n" : "\n";
+  const [before, after] = [readme.slice(0, at), readme.slice(at)];
+  const gap = before === "" || /\n\r?\n$/.test(before) ? "" : before.endsWith("\n") ? lineEnding : lineEnding.repeat(2);
+  return [before, gap, START, lineEnding, END, lineEnding, after && lineEnding, after].join("");
+}
+
 /** Swaps the part between the two markers and leaves the rest of the README exactly as it was. */
 export function updateReadme(readme: string, section: string): string {
   const [starts, ends] = [findMarker(readme, START), findMarker(readme, END)];

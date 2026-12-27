@@ -69,7 +69,26 @@ This is [europe-energy-economy](https://github.com/ShazMoghaddam/europe-energy-e
 
 ## Quick start
 
-Everything happens on GitHub, so there's nothing to install.
+You need [Node.js](https://nodejs.org/) 22 or newer. In your repo's folder, run:
+
+```bash
+npx bezel-diagram init
+```
+
+It asks a few questions, then does the setup for you:
+
+1. **Writes a first draft with AI.** It shows which files it would send to Anthropic and the most it could cost, and waits for your yes. If there's no API key on your computer, you can paste one. It's used once and never saved.
+2. **Draws the pictures** in `docs/`, in light and dark.
+3. **Offers to add the diagram to your README,** just above the first section.
+4. **Offers to add a workflow** that [keeps it up to date](#keep-it-up-to-date). That part is free and uses no AI.
+
+Then **check every arrow** against the code, fix anything that's wrong in `bezel-diagram.yml`, and commit it on a new branch. `init` never commits anything itself, and never replaces a diagram or workflow you already have.
+
+**Rather not use AI?** Say no to the first question. You'll get a small [YAML file](#the-yaml-file) to fill in, and running `init` again finishes the setup.
+
+### Or do it all on GitHub
+
+This way there's nothing to install, but there are more steps.
 
 1. **Add an API key.** Make one in your [Anthropic account](https://platform.claude.com/settings/keys). In your repo, go to **Settings > Secrets and variables > Actions** and save it as `ANTHROPIC_API_KEY`.
 2. **Add this file** to your repo as `.github/workflows/draft-diagram.yml`:
@@ -87,16 +106,14 @@ Everything happens on GitHub, so there's nothing to install.
      draft:
        runs-on: ubuntu-latest
        steps:
-         - uses: ShazMoghaddam/bezel-diagram/draft@v0.1.1
+         - uses: ShazMoghaddam/bezel-diagram/draft@v0.2.0
            with:
              api-key: ${{ secrets.ANTHROPIC_API_KEY }}
    ```
 
 3. **Press the button.** Go to **Actions > Draft diagram > Run workflow**. The draft and its pictures go on a new branch, with a link to open the pull request.
 4. **Check every arrow** against the code, fix anything that's wrong in `bezel-diagram.yml`, then merge.
-5. **Show it in your README** and [keep it up to date](#keep-it-up-to-date). That part is free and uses no AI.
-
-Rather not use AI? [Write the YAML file](#the-yaml-file) yourself. Everything else works the same.
+5. **Show it in your README** and [keep it up to date](#keep-it-up-to-date).
 
 ## What the proof means
 
@@ -139,7 +156,7 @@ To change the model, add `model: claude-sonnet-5-6` under `api-key`.
 
 ## Keep it up to date
 
-First, add these two lines to your README where the diagram should go:
+If you said yes to everything in `init`, this is already set up. To do it by hand, first add these two lines to your README where the diagram should go:
 
 ```html
 <!-- bezel-diagram:start -->
@@ -164,7 +181,7 @@ jobs:
   diagram:
     runs-on: ubuntu-latest
     steps:
-      - uses: ShazMoghaddam/bezel-diagram@v0.1.1
+      - uses: ShazMoghaddam/bezel-diagram@v0.2.0
 ```
 
 Put both changes in one pull request, and your diagram will appear in the README there. After that, it does two things on each pull request:
@@ -256,6 +273,7 @@ npx bezel-diagram draw --out docs
 
 The first time, npm asks if it can download Bezel Diagram. Press Enter to say yes.
 
+- `init` sets up a repo with a few questions, as in the [quick start](#quick-start).
 - `draw` makes `diagram-light.svg` and `diagram-dark.svg`. Add `--readme README.md` to update your README too. It needs the [two marker lines](#keep-it-up-to-date).
 - `check` confirms every quote is really in the code. Add `--since main` to list new scripts and workflows that aren't in the diagram.
 - `draft` writes a first draft with AI. It needs `ANTHROPIC_API_KEY` set on your computer.
@@ -277,7 +295,7 @@ The code runs in four steps, one file each:
 3. [`layout.ts`](src/layout.ts) decides where everything goes.
 4. [`draw.ts`](src/draw.ts) turns that into an SVG, with the card from [`card.ts`](src/card.ts).
 
-[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. For a first draft, [`gather.ts`](src/gather.ts) chooses the files, with [`uses.ts`](src/uses.ts) counting which ones the others rely on, [`prompt.ts`](src/prompt.ts) holds what we ask the AI, and [`draft.ts`](src/draft.ts) checks its answer. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
+[`readme.ts`](src/readme.ts) then writes the README section, if you ask for it. [`init.ts`](src/init.ts) is the guided setup, and asks its questions through [`talk.ts`](src/talk.ts). For a first draft, [`gather.ts`](src/gather.ts) chooses the files, with [`uses.ts`](src/uses.ts) counting which ones the others rely on, [`prompt.ts`](src/prompt.ts) holds what we ask the AI, and [`draft.ts`](src/draft.ts) checks its answer. On a pull request, [`review.ts`](src/review.ts) decides what to warn about, and [`publish.sh`](action/publish.sh) commits and comments.
 
 The same file always gives the same picture. Drawing and checking happen on your own computer or in your own workflow, and only drafting sends anything out.
 

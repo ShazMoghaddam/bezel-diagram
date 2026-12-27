@@ -8,13 +8,16 @@ import { DEFAULT_MODEL, connect } from "./ai.js";
 import { MOST_LETTERS, describeCost, writeDraft, writeNotes } from "./draft.js";
 import { drawDiagram } from "./draw.js";
 import { gather } from "./gather.js";
+import { init } from "./init.js";
 import { MarkerError, updateReadme, writeSection } from "./readme.js";
 import { checkProof } from "./proof.js";
 import { type Findings, findProblems, hasProblems, newFiles, writeComment } from "./review.js";
 import { type Diagram, DiagramError, type Problem, formatProblem, readDiagram } from "./read.js";
+import { Stopped, terminal } from "./talk.js";
 
 const HELP = `Bezel Diagram draws how a repo fits together, from a YAML file.
 
+  bezel-diagram init  [file] [--link url] [--model name]       Set up this repo with a few questions. Start here
   bezel-diagram draw  [file] [--out folder] [--readme file]    Draw diagram-light.svg and diagram-dark.svg
   bezel-diagram check [file] [--repo folder] [--since ref]     Check every quote is really in the code
   bezel-diagram draft [file] [--repo folder] [--link url] [--model name] [--notes file] [--list]
@@ -56,6 +59,7 @@ const COMMANDS: Record<string, (keyof Options)[]> = {
   draw: ["out", "readme"],
   check: ["repo", "since"],
   draft: ["repo", "link", "model", "notes", "list"],
+  init: ["link", "model"],
   review: ["out", "readme", "repo", "since", "comment"],
 };
 
@@ -123,6 +127,28 @@ async function draft(file: string, { repo = ".", link = linkFromGit(repo), model
   return 0;
 }
 
+/** Sets up the repo you're in, from its top folder. */
+async function setUp(file: string, { link, model = DEFAULT_MODEL }: Options): Promise<number> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("init asks questions, so it only works in a terminal. In a script, use draft and draw instead.");
+  let root: string;
+  try {
+    root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    throw new Error("This isn't a git repo. Go to your repo's folder first, then try again.");
+  }
+  const address = link ?? linkFromGit(root);
+  if (!address) throw new Error("Couldn't work out the repo's web address. Add it with --link.");
+  try {
+    await init({ root, file, link: address, model, version: version(), hasKey: Boolean(process.env.ANTHROPIC_API_KEY), connect: (key) => connect(model, key), talk: terminal });
+    return 0;
+  } catch (error) {
+    if (error instanceof DiagramError) return report(`${file} needs fixing. Then run this again:`, error.problems);
+    throw error;
+  }
+}
+
+const version = () => (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
+
 /** For pull requests. Mistakes in the diagram become part of the comment, so they never fail the run. */
 async function review(file: string, options: Options): Promise<number> {
   if (!options.comment) throw new Error("review needs --comment, to know where to save the comment.");
@@ -148,10 +174,10 @@ async function run(): Promise<number> {
     allowPositionals: true,
     options: { out: text, readme: text, repo: text, since: text, comment: text, link: text, model: text, notes: text, list: { type: "boolean" }, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } },
   });
-  const { help, version, ...options } = values;
+  const { help, version: showVersion, ...options } = values;
   const [command, file = "bezel-diagram.yml", ...rest] = positionals;
-  if (version) {
-    console.log((JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version);
+  if (showVersion) {
+    console.log(version());
     return 0;
   }
   if (help || !command) {
@@ -166,6 +192,7 @@ async function run(): Promise<number> {
   const wrong = Object.keys(options).find((option) => !allowed.includes(option as keyof Options));
   if (wrong) throw new Error(`--${wrong} doesn't work with ${command}.`);
 
+  if (command === "init") return setUp(file, options);
   if (command === "review") return review(file, options);
   if (command === "draft") return draft(file, options);
   let diagram: Diagram;
@@ -193,5 +220,5 @@ try {
   process.exitCode = await run();
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+  process.exitCode = error instanceof Stopped ? 130 : 1;
 }
