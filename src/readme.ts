@@ -92,6 +92,45 @@ function findMarker(readme: string, marker: string): number[] {
 /** Thrown when the README doesn't have the two marker lines. */
 export class MarkerError extends Error {}
 
+export interface Place {
+  /** Where in the README, counted in letters. */
+  at: number;
+  /** The heading just below it, or undefined at the end of the README. */
+  heading?: string;
+}
+
+/** Everywhere a new diagram could go: above each section, then at the end. Headings in code blocks don't count. */
+export function findPlaces(readme: string): Place[] {
+  const places: Place[] = [];
+  let fence = "";
+  let at = 0;
+  for (const line of readme.split("\n")) {
+    const ticks = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (ticks?.startsWith(fence) && line.trim() === ticks) fence = "";
+    } else if (ticks) fence = ticks;
+    else if (/^##\s+\S/.test(line)) places.push({ at, heading: line.replace(/^##\s+/, "").replace(/\s+#*\s*$/, "") });
+    at += line.length + 1;
+  }
+  return [...places, { at: readme.length }];
+}
+
+/** Sections about how the code fits together, where readers would expect a diagram. */
+const ABOUT_THE_CODE = /\b(?:how it works|architecture|(?:project|repo|repository|code|folder|file) (?:layout|structure)|structure|under the hood|what's inside)\b/i;
+
+/** Which place to suggest: by a section about the code if there is one, or else above the first section. */
+export function suggestPlace(places: Place[]): number {
+  return Math.max(0, places.findIndex(({ heading }) => heading !== undefined && ABOUT_THE_CODE.test(heading)));
+}
+
+/** Adds the two marker lines, with an empty line on each side. */
+export function addMarkers(readme: string, { at }: Place): string {
+  const lineEnding = readme.includes("\r\n") ? "\r\n" : "\n";
+  const [before, after] = [readme.slice(0, at), readme.slice(at)];
+  const gap = before === "" || /\n\r?\n$/.test(before) ? "" : before.endsWith("\n") ? lineEnding : lineEnding.repeat(2);
+  return [before, gap, START, lineEnding, END, lineEnding, after && lineEnding, after].join("");
+}
+
 /** Swaps the part between the two markers and leaves the rest of the README exactly as it was. */
 export function updateReadme(readme: string, section: string): string {
   const [starts, ends] = [findMarker(readme, START), findMarker(readme, END)];

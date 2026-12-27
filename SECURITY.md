@@ -20,7 +20,8 @@ You'll get a reply within 7 days. Once the problem is confirmed, I'll agree a fi
 
 Only the AI draft needs a key. Drawing, checking and the pull request action don't.
 
-- **Keep it in a GitHub secret** called `ANTHROPIC_API_KEY`. Never put it in a file, an issue or a screenshot.
+- **For drafts on GitHub, keep it in a secret** called `ANTHROPIC_API_KEY`. Never put it in a file, an issue or a screenshot.
+- **For `init` on your computer, paste it when asked.** It stays hidden, goes only to Anthropic and is never saved.
 - **Set a monthly spending limit** on your Anthropic account, so a mistake can't get expensive.
 - **If it leaks, delete it** in your [Anthropic account](https://platform.claude.com/settings/keys) straight away, then make a new one.
 
@@ -28,7 +29,7 @@ Only the AI draft needs a key. Drawing, checking and the pull request action don
 
 - **It reads your code but never runs it.** That includes code in pull requests.
 - **The action can only commit** the two pictures and the README. It never commits to your main branch.
-- **Drafts only start by hand,** and go on a new branch for you to check.
+- **Drafts only start by hand.** On GitHub they go on a new branch for you to check. `init` asks before it sends anything, and never commits.
 - **Files that look like they hold secrets are left out** of what's sent to Anthropic. This can't catch everything.
 - **Links that point outside the repo are never followed.**
 

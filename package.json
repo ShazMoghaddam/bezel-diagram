@@ -1,6 +1,6 @@
 {
   "name": "bezel-diagram",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Turn a repo into one clear diagram of how it fits together, drawn from a small YAML file with proof from the code behind every arrow.",
   "keywords": [
     "diagram",

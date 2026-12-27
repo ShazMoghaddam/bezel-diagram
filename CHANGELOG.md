@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- `npx bezel-diagram init` sets up a repo with a few questions. It writes a first draft, draws the pictures, puts the diagram where you choose in your README and offers to add the workflow that keeps it up to date.
+- `init` shows which files would be sent and the most a draft could cost before anything is sent. A key you paste in is hidden, used once and never saved.
+- `init` works without AI too. It writes a small YAML file to fill in, then finishes the setup when you run it again.
+
+### Changed
+
+- The quick start in the README now begins with `init`. Setting up on GitHub, with nothing to install, still works the same.
+
 ## [0.1.1] - 2026-12-25
 
 ### Added
@@ -39,6 +51,7 @@ The first release.
 - Arrows can loop back, and the main path always flows forwards.
 - A first example, [europe-energy-economy](examples/europe-energy-economy), checked against the real code.
 
-[Unreleased]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/ShazMoghaddam/bezel-diagram/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ShazMoghaddam/bezel-diagram/releases/tag/v0.1.0

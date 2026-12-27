@@ -75,11 +75,12 @@ function explain(error: unknown): unknown {
   return error;
 }
 
-export function connect(model: string): Ai {
-  if (!process.env.ANTHROPIC_API_KEY) {
+/** Uses the key it's given, or the one set on this computer. */
+export function connect(model: string, apiKey = process.env.ANTHROPIC_API_KEY): Ai {
+  if (!apiKey) {
     throw new AiError("Drafting needs an Anthropic API key, in an environment variable called ANTHROPIC_API_KEY.");
   }
-  const client = new Anthropic();
+  const client = new Anthropic({ apiKey });
   return {
     model,
     async count(instructions, turns) {
