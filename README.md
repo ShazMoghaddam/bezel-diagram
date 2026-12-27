@@ -15,6 +15,12 @@ You describe the repo in a small YAML file, or let AI write the first draft for 
 
 **[Quick start](#quick-start)** · [What the proof means](#what-the-proof-means) · [AI drafts](#ai-drafts) · [Pull requests](#keep-it-up-to-date) · [The YAML file](#the-yaml-file) · [On your computer](#use-it-on-your-computer) · [How it works](#how-it-works)
 
+## See it in a minute
+
+What it does and how to run it, with captions. The film was made in code with [Bezel Film](https://github.com/ShazMoghaddam/bezel-film), my open-source toolkit for short films.
+
+https://github.com/user-attachments/assets/4844be93-7168-4282-926b-da987be4c3d9
+
 ## An example
 
 <!-- bezel-diagram:start -->
