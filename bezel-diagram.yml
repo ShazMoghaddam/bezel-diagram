@@ -39,6 +39,16 @@ boxes:
     kind: code
     group: tool
     path: src/cli.ts
+  init:
+    name: Guided setup
+    kind: code
+    group: tool
+    path: src/init.ts
+  talk:
+    name: Questions
+    kind: code
+    group: tool
+    path: src/talk.ts
   read:
     name: YAML reader
     kind: check
@@ -111,11 +121,23 @@ arrows:
       file: src/cli.ts
       text: await drawDiagram(diagram);
   - from: cli
+    to: init
+    label: starts the setup
+    proof:
+      file: src/cli.ts
+      text: "await init({ root, file, link: address, model"
+  - from: init
+    to: talk
+    label: asks you
+    proof:
+      file: src/init.ts
+      text: await talk.yes("Send them and write a draft?")
+  - from: init
     to: draft
     label: asks for a draft
     proof:
-      file: src/cli.ts
-      text: await writeDraft(repo, link, connect(model));
+      file: src/init.ts
+      text: return writeDraft(root, link, connect(key));
   - from: draft
     to: anthropic
     label: sends chosen files
